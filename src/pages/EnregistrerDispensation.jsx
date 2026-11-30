@@ -89,6 +89,7 @@ export default function EnregistrerDispensation({ session, onRetour }) {
   const [pageDetailRapport, setPageDetailRapport] = useState(0);
   const [filtreTypeRapport, setFiltreTypeRapport] = useState("");
   const [filtreBeneficiaireRapport, setFiltreBeneficiaireRapport] = useState("");
+  const [filtreProgrammeRapport, setFiltreProgrammeRapport] = useState("");
 
   const nomEtablissement = session?.utilisateur?.etablissement || rapportDispensation?.etablissement || null;
   const nomAgent = session?.utilisateur?.nomComplet || null;
@@ -131,6 +132,7 @@ export default function EnregistrerDispensation({ session, onRetour }) {
       setPageDetailRapport(0);
       setFiltreTypeRapport("");
       setFiltreBeneficiaireRapport("");
+      setFiltreProgrammeRapport("");
     } catch (err) {
       setErreurRapport(tr(err.message || "Connexion instable, réessayez."));
     } finally {
@@ -417,23 +419,29 @@ export default function EnregistrerDispensation({ session, onRetour }) {
     return Array.from(new Set(rapportDispensation.lignes.map((l) => l.typeBeneficiaire).filter(Boolean)));
   }, [rapportDispensation]);
 
+  const programmesRapport = useMemo(() => {
+    if (!rapportDispensation) return [];
+    return PROGRAMMES.filter((g) => rapportDispensation.lignes.some((l) => programmeDe(l.categorie) === g.cle));
+  }, [rapportDispensation]);
+
   const beneficiairesRapport = useMemo(() => {
     if (!rapportDispensation) return [];
     const noms = new Set();
     for (const l of rapportDispensation.lignes) {
-      if (l.beneficiaire && (!filtreTypeRapport || l.typeBeneficiaire === filtreTypeRapport)) noms.add(l.beneficiaire);
+      if (l.beneficiaire && (!filtreTypeRapport || l.typeBeneficiaire === filtreTypeRapport) && (!filtreProgrammeRapport || programmeDe(l.categorie) === filtreProgrammeRapport)) noms.add(l.beneficiaire);
     }
     return Array.from(noms).sort((a, b) => String(a).localeCompare(String(b), "fr"));
-  }, [rapportDispensation, filtreTypeRapport]);
+  }, [rapportDispensation, filtreTypeRapport, filtreProgrammeRapport]);
 
   const lignesRapportFiltrees = useMemo(() => {
     if (!rapportDispensation) return [];
     return rapportDispensation.lignes.filter(
       (l) =>
         (!filtreTypeRapport || l.typeBeneficiaire === filtreTypeRapport) &&
-        (!filtreBeneficiaireRapport || l.beneficiaire === filtreBeneficiaireRapport)
+        (!filtreBeneficiaireRapport || l.beneficiaire === filtreBeneficiaireRapport) &&
+        (!filtreProgrammeRapport || programmeDe(l.categorie) === filtreProgrammeRapport)
     );
-  }, [rapportDispensation, filtreTypeRapport, filtreBeneficiaireRapport]);
+  }, [rapportDispensation, filtreTypeRapport, filtreBeneficiaireRapport, filtreProgrammeRapport]);
 
   const totalPagesDetailRapport = Math.max(1, Math.ceil(lignesRapportFiltrees.length / LIGNES_PAR_PAGE_RAPPORT));
 
@@ -768,13 +776,30 @@ export default function EnregistrerDispensation({ session, onRetour }) {
                     ))}
                   </select>
                 </label>
-                {(filtreTypeRapport || filtreBeneficiaireRapport) && (
+                <label className="inventaire-champ-inline">
+                  {tr("Programme")}
+                  <select
+                    value={filtreProgrammeRapport}
+                    onChange={(e) => {
+                      setFiltreProgrammeRapport(e.target.value);
+                      setFiltreBeneficiaireRapport("");
+                      setPageDetailRapport(0);
+                    }}
+                  >
+                    <option value="">{tr("Tous")}</option>
+                    {programmesRapport.map((g) => (
+                      <option key={g.cle} value={g.cle}>{g.label}</option>
+                    ))}
+                  </select>
+                </label>
+                {(filtreTypeRapport || filtreBeneficiaireRapport || filtreProgrammeRapport) && (
                   <button
                     type="button"
                     className="inventaire-bouton-secondaire"
                     onClick={() => {
                       setFiltreTypeRapport("");
                       setFiltreBeneficiaireRapport("");
+                      setFiltreProgrammeRapport("");
                       setPageDetailRapport(0);
                     }}
                   >
