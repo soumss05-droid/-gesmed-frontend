@@ -35,7 +35,7 @@ const NIVEAUX = {
   CS_SECONDAIRE: "CS secondaire",
   PS_PRINCIPAL: "PS principal",
   PS_SECONDAIRE: "PS secondaire",
-  UPEC_COMMUNAUTAIRE: "UPEC communautaire",
+  UNITE: "Unité",
   AUTRE: "Autre (cabinet, clinique)",
 };
 

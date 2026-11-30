@@ -116,7 +116,7 @@ const NIVEAUX_FOSA = [
   ["CS_SECONDAIRE", "CS secondaires"],
   ["PS_PRINCIPAL", "PS principaux"],
   ["PS_SECONDAIRE", "PS secondaires"],
-  ["UPEC_COMMUNAUTAIRE", "UPEC communautaires"],
+  ["UNITE", "Unités"],
   ["AUTRE", "Autres (cabinets, cliniques)"],
 ];
 

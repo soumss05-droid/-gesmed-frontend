@@ -82,9 +82,9 @@ const TYPES = [
   { cle: "HOPITAL", libelle: "H\u00f4pital", taille: 24, d: "M2.5 2.5 H17.5 V17.5 H2.5 Z" },
   { cle: "CS_MOUGHATAA", libelle: "Centre de sant\u00e9 de moughataa", taille: 24, d: "M10 0.8 L19.2 10 L10 19.2 L0.8 10 Z" },
   { cle: "CS_SECONDAIRE", libelle: "Centre de sant\u00e9 secondaire", taille: 22, d: "M10 1.8 L19 18 L1 18 Z" },
-  { cle: "PS_PRINCIPAL", libelle: "Poste de sant\u00e9 principal", taille: 22, d: "M10 1.2 L18.6 7.6 L15.4 18 L4.6 18 L1.4 7.6 Z" },
+  { cle: "PS_PRINCIPAL", libelle: "Poste de sant\u00e9 principal", taille: 22, d: "M1.5 10 a8.5 8.5 0 1 0 17 0 a8.5 8.5 0 1 0 -17 0 Z" },
   { cle: "PS_SECONDAIRE", libelle: "Poste de sant\u00e9 secondaire", taille: 17, d: "M3.5 10 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 Z" },
-  { cle: "UPEC_COMMUNAUTAIRE", libelle: "UPEC communautaire", taille: 24, d: "M10 0.8 L12.6 7 L19.3 7.5 L14.2 11.9 L15.8 18.6 L10 15 L4.2 18.6 L5.8 11.9 L0.7 7.5 L7.4 7 Z" },
+  { cle: "UNITE", libelle: "Unité", taille: 24, d: "M10 0.8 L12.6 7 L19.3 7.5 L14.2 11.9 L15.8 18.6 L10 15 L4.2 18.6 L5.8 11.9 L0.7 7.5 L7.4 7 Z" },
   { cle: "AUTRE", libelle: "Clinique, cabinet ou autre", taille: 22, d: "M7 1.5 H13 V7 H18.5 V13 H13 V18.5 H7 V13 H1.5 V7 H7 Z" },
 ];
 
@@ -202,6 +202,7 @@ const CSS_CARTE = [
   "body.impression-en-cours > *:not(#gesmed-impression){display:none !important;}",
   "body.impression-en-cours #gesmed-impression{display:block !important;position:static !important;left:auto !important;top:auto !important;width:1040px !important;}",
   "#gesmed-impression .leaflet-control-zoom{display:none !important;}",
+  "#gesmed-impression .etiquette-wilaya span{font-size:9px;letter-spacing:0.02em;}",
   "#gesmed-impression .leaflet-control-layers{display:none !important;}",
   "#gesmed-impression table{font-size:10px;}",
   "#gesmed-impression tr{break-inside:avoid;}",
@@ -358,21 +359,28 @@ function Carte({ points, cleAjuste, selWilaya, selMoughataa, apiRef }) {
     const L = typeof window !== "undefined" ? window.L : null;
     const actuelle = carteRef.current;
     if (!L || !actuelle || !cible) return null;
-    const carte = L.map(cible, { preferCanvas: true, zoomControl: false, fadeAnimation: false, zoomAnimation: false, markerZoomAnimation: false });
+    const carte = L.map(cible, { preferCanvas: true, zoomControl: false, fadeAnimation: false, zoomAnimation: false, markerZoomAnimation: false, zoomSnap: 0.1 });
     carte.createPane("limites");
     carte.getPane("limites").style.zIndex = 380;
     carte.getPane("limites").style.pointerEvents = "none";
     carte.createPane("selection");
     carte.getPane("selection").style.zIndex = 370;
     carte.getPane("selection").style.pointerEvents = "none";
-    const fond = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-      maxNativeZoom: 16,
-      maxZoom: 18,
-      bounds: MR_LIMITES,
-      attribution: "Tiles \u00a9 Esri \u2014 Esri, DeLorme, NAVTEQ, USGS, HERE",
-    }).addTo(carte);
+    // Fond : celui qui est affiche a l'ecran (Rues, Relief, Satellite ou Gris), sans limite de zone.
+    const fondsActifs = [];
+    actuelle.eachLayer((l) => {
+      if (l instanceof L.TileLayer && l._url) fondsActifs.push(l);
+    });
+    const copiesFonds = fondsActifs.map((l) => L.tileLayer(l._url, Object.assign({}, l.options, { bounds: undefined })).addTo(carte));
+    const fond =
+      copiesFonds[0] ||
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 16,
+        maxZoom: 18,
+        attribution: "Tiles \u00a9 Esri \u2014 Esri, DeLorme, NAVTEQ, USGS, HERE",
+      }).addTo(carte);
     L.control.scale({ imperial: false, position: "bottomleft" }).addTo(carte);
-    carte.fitBounds(actuelle.getBounds(), { animate: false });
+    carte.fitBounds(MR_LIMITES, { animate: false });
     if (geoRef.current) {
       ajouterZones(L, carte, geoRef.current.m, "moughataa");
       ajouterZones(L, carte, geoRef.current.w, "wilaya");
@@ -388,12 +396,17 @@ function Carte({ points, cleAjuste, selWilaya, selMoughataa, apiRef }) {
             filter: (f) => !estCible(f),
             style: { stroke: false, fillColor: "#d1d5db", fillOpacity: 0.78 },
           }).addTo(carte);
-          L.geoJSON(geo, {
+          const zoneVerte = L.geoJSON(geo, {
             pane: "selection",
             interactive: false,
             filter: estCible,
             style: { color: "#14532d", weight: 3, fillColor: "#7fc79a", fillOpacity: 0.4 },
           }).addTo(carte);
+          try {
+            carte.fitBounds(zoneVerte.getBounds(), { padding: [20, 20], maxZoom: 10, animate: false });
+          } catch (e) {
+            /* cadrage pays entier conserve */
+          }
         }
       }
     }
@@ -691,9 +704,19 @@ export function Contenu({ donnees, couv, service, services, detail, onService, c
     copie.querySelectorAll(".only-print").forEach((n) => {
       n.style.display = "block";
     });
+    const titreCarte = copie.querySelector("h2");
+    if (titreCarte) titreCarte.remove();
+    const cadresChiffres = Array.from(copie.querySelectorAll("div")).find(
+      (d) => d.children.length === 3 && d.firstElementChild.textContent.indexOf("Couverture du service") === 0
+    );
+    if (cadresChiffres) cadresChiffres.remove();
+    const blocLegende = Array.from(copie.querySelectorAll("div")).find(
+      (d) => d.firstElementChild && d.firstElementChild.textContent === "Forme = type de formation sanitaire"
+    );
+    if (blocLegende) blocLegende.style.breakBefore = "page";
     const emplacement = document.createElement("div");
     emplacement.className = "gesmed-carte";
-    emplacement.style.cssText = "height:440px;width:100%;border:1px solid #9aa5b1;margin:6px 0;";
+    emplacement.style.cssText = "height:560px;width:100%;border:1px solid #9aa5b1;margin:6px 0;";
     const ancienneCarte = copie.querySelector(".gesmed-carte");
     if (ancienneCarte) ancienneCarte.replaceWith(emplacement);
     else copie.insertBefore(emplacement, copie.firstChild);
@@ -940,16 +963,6 @@ export function Contenu({ donnees, couv, service, services, detail, onService, c
 
       {service && (
         <>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginBottom: "14px" }}>
-            <Fiche
-              titre="Couverture du service"
-              valeur={celluleCouverture(nat.couvertureEligibles, service.ciblePct, nat.eligibles > 0 && nat.nonRenseignes >= nat.eligibles)}
-              detail={`${n(nat.offrent)} sur ${n(nat.eligibles)} formations \u00e9ligibles`}
-            />
-            <Fiche titre="Cible" valeur={service.ciblePct === null || service.ciblePct === undefined ? "\u2014" : `${n(service.ciblePct)} %`} />
-            <Fiche titre={"Non renseign\u00e9es"} valeur={n(nat.nonRenseignes)} detail={"formations \u00e9ligibles sans r\u00e9ponse"} />
-          </div>
-
           <h2 style={{ fontSize: "1.05rem", margin: "8px 0" }}>{`${service.programme.nom} \u2014 ${service.nom}`}</h2>
 
           <Carte
