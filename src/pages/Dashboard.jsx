@@ -14,6 +14,8 @@ const LIBELLES_ROLE = {
   GAS_MOUGHATAA: "Agent SASSM",
   MEDECIN_CHEF_MOUGHATAA: "Médecin Chef de Moughataa",
   FORMATION_SANITAIRE: "Agent formation sanitaire",
+  RESPONSABLE_FORMATION_SANITAIRE: "Responsable de formation sanitaire",
+  MEDECIN_CHEF_CENTRE: "M\u00e9decin chef de centre",
   AUDITEUR: "Auditeur",
 };
 
@@ -373,13 +375,14 @@ const libelleRole = programmeCoord ? t("Coordinateur") + " " + programmeCoord : 
     {
       titre: "Stock",
       actions: [
-        { roles: ["GESTIONNAIRE_CAMEC", "GAS_PROGRAMME_NATIONAL", "GESTIONNAIRE_DRS", "GAS_MOUGHATAA", "DIRECTEUR_DRS", "MEDECIN_CHEF_MOUGHATAA", "FORMATION_SANITAIRE", "AUDITEUR"], icone: "boite", libelle: "Stock du réseau", onClick: onStockReseau },
+        { roles: ["GESTIONNAIRE_CAMEC", "GAS_PROGRAMME_NATIONAL", "GESTIONNAIRE_DRS", "GAS_MOUGHATAA", "DIRECTEUR_DRS", "MEDECIN_CHEF_MOUGHATAA", "FORMATION_SANITAIRE", "RESPONSABLE_FORMATION_SANITAIRE", "MEDECIN_CHEF_CENTRE", "AUDITEUR"], icone: "boite", libelle: "Stock du réseau", onClick: onStockReseau },
         { roles: ["GAS_PROGRAMME_NATIONAL", "ADMIN", "GESTIONNAIRE_DRS", "DIRECTEUR_DRS", "GAS_MOUGHATAA", "MEDECIN_CHEF_MOUGHATAA"], icone: "graphique", libelle: "Carte des services", onClick: onCarteStock },
         { roles: ["GESTIONNAIRE_CAMEC", "ADMIN"], icone: "camion", libelle: "Rentrée des produits", onClick: onRentreeCamec },
         { roles: ["GAS_MOUGHATAA", "GESTIONNAIRE_DRS", "FORMATION_SANITAIRE", "GAS_PROGRAMME_NATIONAL", "AUDITEUR"], icone: "camion", libelle: "Saisie initiale de stock", onClick: onRentreeCamec },
         { roles: ["GESTIONNAIRE_CAMEC", "GESTIONNAIRE_DRS", "GAS_MOUGHATAA", "FORMATION_SANITAIRE"], icone: "liste", libelle: "Inventaire physique", onClick: onInventairePhysique },
         { roles: ["GESTIONNAIRE_CAMEC", "GAS_PROGRAMME_NATIONAL", "GESTIONNAIRE_DRS", "GAS_MOUGHATAA", "FORMATION_SANITAIRE", "ADMIN"], icone: "liste", libelle: "Destructions", onClick: onDestructions },
         // L'action Dispensation (formation sanitaire) est affichee en grande carte en haut du tableau de bord.
+        { roles: ["RESPONSABLE_FORMATION_SANITAIRE", "MEDECIN_CHEF_CENTRE"], icone: "camion", libelle: "Bordereaux en attente (consultation)", onClick: onReception },
         { roles: ["FORMATION_SANITAIRE", "GAS_MOUGHATAA", "GESTIONNAIRE_DRS"], icone: "camion", libelle: "Bordereaux à confirmer", onClick: onReception },
         { roles: ["GAS_PROGRAMME_NATIONAL", "AUDITEUR"], icone: "balance", libelle: "Écarts en attente", onClick: onEcarts },
         { roles: ["GAS_MOUGHATAA", "GESTIONNAIRE_DRS", "DIRECTEUR_DRS", "GAS_PROGRAMME_NATIONAL"], icone: "cadenas", libelle: "Verrouiller ma zone", onClick: onVerrouillage },

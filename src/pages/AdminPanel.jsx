@@ -34,6 +34,8 @@ const LIBELLES_ROLE = {
   MEDECIN_CHEF_MOUGHATAA: "Médecin Chef de Moughataa",
   GAS_PROGRAMME_NATIONAL: "Agent GAS Programme national",
   FORMATION_SANITAIRE: "Agent formation sanitaire",
+  RESPONSABLE_FORMATION_SANITAIRE: "Responsable de formation sanitaire",
+  MEDECIN_CHEF_CENTRE: "M\u00e9decin chef de centre",
   AUDITEUR: "Auditeur",
 };
 
