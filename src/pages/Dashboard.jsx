@@ -393,7 +393,7 @@ const libelleRole = programmeCoord ? t("Coordinateur") + " " + programmeCoord : 
       titre: "Offre de service",
       actions: [
         { roles: ["FORMATION_SANITAIRE"], icone: "liste", libelle: "Mes services", onClick: onMesServices },
-        { roles: ["RESPONSABLE_FORMATION_SANITAIRE"], icone: "liste", libelle: "Valider l'offre de services", onClick: onValidationOffre },
+        { roles: ["RESPONSABLE_FORMATION_SANITAIRE", "MEDECIN_CHEF_MOUGHATAA"], icone: "liste", libelle: "Valider l'offre de services", onClick: onValidationOffre },
         { roles: ["ADMIN", "AUDITEUR", "GAS_PROGRAMME_NATIONAL", "GESTIONNAIRE_DRS", "DIRECTEUR_DRS", "GAS_MOUGHATAA", "MEDECIN_CHEF_MOUGHATAA"], icone: "liste", libelle: "Couverture de l'offre", onClick: onCouvertureOffre }, // couverture offre
         { roles: ["ADMIN", "GAS_PROGRAMME_NATIONAL"], icone: "reglage", libelle: "Configuration de l'offre", onClick: onConfigurationOffre }, // config offre
       ],
@@ -480,7 +480,7 @@ const libelleRole = programmeCoord ? t("Coordinateur") + " " + programmeCoord : 
           );
         })}
 
-        {!chargement && sections.length === 0 && (
+        {!chargement && sections.length === 0 && utilisateur.role !== "RESPONSABLE_FORMATION_SANITAIRE" && utilisateur.role !== "MEDECIN_CHEF_CENTRE" && (
           <p className="dashboard-main__vide">{t("Aucun contenu défini pour ce rôle pour l'instant.")}</p>
         )}
       </main>
