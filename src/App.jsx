@@ -21,6 +21,7 @@ import EquipeDrs from "./pages/EquipeDrs";
 import JournalEquipe from "./pages/JournalEquipe";
 import ChangerMotDePasse from "./pages/ChangerMotDePasse";
 import MesServices from "./pages/MesServices";
+import ValidationOffre from "./pages/ValidationOffre";
 import Destructions from "./pages/Destructions";
 import CouvertureOffre from "./pages/CouvertureOffre"; // couverture offre
 import ExpeditionsAxes from "./pages/ExpeditionsAxes"; // expeditions axes
@@ -81,6 +82,7 @@ function App() {
     if (vue === "journal-equipe") return <JournalEquipe onRetour={retour} />;
     if (vue === "mot-de-passe") return <ChangerMotDePasse onRetour={retour} obligatoire={changementObligatoire} onTermine={() => { setChangementObligatoire(false); setVueCible("dashboard"); }} onDeconnexion={handleLogout} />;
     if (vue === "mes-services") return <MesServices onRetour={retour} />;
+    if (vue === "validation-offre") return <ValidationOffre onRetour={retour} />;
     if (vue === "destructions") return <Destructions session={session} onRetour={retour} />;
     if (vue === "couverture-offre") return <CouvertureOffre onRetour={retour} />; // couverture offre
     if (vue === "expeditions-axes") return <ExpeditionsAxes onRetour={retour} />; // expeditions axes
@@ -112,6 +114,7 @@ function App() {
         onJournalEquipe={() => ouvrir("journal-equipe")}
         onChangerMotDePasse={() => ouvrir("mot-de-passe")}
         onMesServices={() => ouvrir("mes-services")}
+        onValidationOffre={() => ouvrir("validation-offre")}
         onDestructions={() => ouvrir("destructions")}
         onCouvertureOffre={() => ouvrir("couverture-offre")} // couverture offre
         onExpeditionsAxes={() => ouvrir("expeditions-axes")} // expeditions axes

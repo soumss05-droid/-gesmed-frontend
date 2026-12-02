@@ -161,6 +161,7 @@ export default function Dashboard({
   onJournalEquipe,
   onChangerMotDePasse,
   onMesServices,
+  onValidationOffre,
   onCouvertureOffre, // couverture offre
   onExpeditionsAxes, // expeditions axes
   onMonAxe, // mon axe
@@ -392,6 +393,7 @@ const libelleRole = programmeCoord ? t("Coordinateur") + " " + programmeCoord : 
       titre: "Offre de service",
       actions: [
         { roles: ["FORMATION_SANITAIRE"], icone: "liste", libelle: "Mes services", onClick: onMesServices },
+        { roles: ["RESPONSABLE_FORMATION_SANITAIRE"], icone: "liste", libelle: "Valider l'offre de services", onClick: onValidationOffre },
         { roles: ["ADMIN", "AUDITEUR", "GAS_PROGRAMME_NATIONAL", "GESTIONNAIRE_DRS", "DIRECTEUR_DRS", "GAS_MOUGHATAA", "MEDECIN_CHEF_MOUGHATAA"], icone: "liste", libelle: "Couverture de l'offre", onClick: onCouvertureOffre }, // couverture offre
         { roles: ["ADMIN", "GAS_PROGRAMME_NATIONAL"], icone: "reglage", libelle: "Configuration de l'offre", onClick: onConfigurationOffre }, // config offre
       ],
