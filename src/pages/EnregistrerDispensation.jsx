@@ -211,8 +211,12 @@ export default function EnregistrerDispensation({ session, onRetour }) {
       setErreur(tr("Précise à qui cette dispensation est destinée."));
       return;
     }
-    if (!beneficiaire.trim()) {
-      setErreur(tr("Précise le nom, le téléphone ou le code du bénéficiaire."));
+    if (typeBeneficiaire !== "PATIENT" && !beneficiaire.trim()) {
+      setErreur(tr("Pr\u00e9cise le nom, le t\u00e9l\u00e9phone ou le code du b\u00e9n\u00e9ficiaire."));
+      return;
+    }
+    if (codeGuichetInvalide) {
+      setErreur(tr("Le code guichet doit contenir uniquement des chiffres (3 \u00e0 15)."));
       return;
     }
 
@@ -247,7 +251,7 @@ export default function EnregistrerDispensation({ session, onRetour }) {
           montantTotal: d.montantTotal === null || d.montantTotal === undefined ? null : Number(d.montantTotal),
         })),
         typeBeneficiaire,
-        beneficiaire: beneficiaire.trim(),
+        beneficiaire: beneficiaire.trim() || "Sans code",
       });
       setSucces(true);
       chargerRapportDispensation();
@@ -449,6 +453,12 @@ export default function EnregistrerDispensation({ session, onRetour }) {
     const debut = pageDetailRapport * LIGNES_PAR_PAGE_RAPPORT;
     return lignesRapportFiltrees.slice(debut, debut + LIGNES_PAR_PAGE_RAPPORT);
   }, [lignesRapportFiltrees, pageDetailRapport]);
+
+  // Code guichet : un patient est identifi\u00e9 par des chiffres uniquement (3 \u00e0 15).
+  const codeGuichetInvalide =
+    typeBeneficiaire === "PATIENT" &&
+    beneficiaire.trim() !== "" &&
+    !/^\d{3,15}$/.test(beneficiaire.trim());
 
   const typeDerniereDispensation = derniereDispensation
     ? TYPES_BENEFICIAIRE.find((t) => t.valeur === derniereDispensation.typeBeneficiaire)
@@ -680,12 +690,12 @@ export default function EnregistrerDispensation({ session, onRetour }) {
 
                 {typeChoisi && (
                   <label className="dispensation-label">
-                    {tr(typeChoisi.labelChamp)}
+                    {typeBeneficiaire === "PATIENT" ? tr("Code guichet (chiffres)") : tr(typeChoisi.labelChamp)}
                     <input
                       type="text"
                       value={beneficiaire}
                       onChange={(e) => setBeneficiaire(e.target.value)}
-                      placeholder={tr(typeChoisi.placeholder)}
+                      placeholder={typeBeneficiaire === "PATIENT" ? tr("Chiffres uniquement (obligatoire pour VIH, h\u00e9patites, TB)") : tr(typeChoisi.placeholder)} inputMode={typeBeneficiaire === "PATIENT" ? "numeric" : undefined} style={codeGuichetInvalide ? { borderColor: "#c0392b" } : undefined}
                     />
                   </label>
                 )}
