@@ -260,6 +260,8 @@ const ALIAS_ZONES = {
   aioun: "eayouneelatrous",
   aiounelatrous: "eayouneelatrous",
   aiounelatroun: "eayouneelatrous",
+  moudjeria: "elmejrya",
+  dhar: "nbeiketlehouach",
 };
 
 function distanceNoms(a, b) {
