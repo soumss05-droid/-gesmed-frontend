@@ -118,6 +118,7 @@ function CarteScores({ scores }) {
                 <td style={td}>
                   <strong>{formaterPct(l.s.couvertureEligibles)}</strong>
                   <small style={{ display: "block", opacity: 0.7 }}>{l.s.points} / {l.s.pointsEligibles} points</small>
+                    {l.s.pointsHorsProgrammation > 0 && (<small style={{ display: "block", opacity: 0.7 }}>dont {l.s.pointsHorsProgrammation} point(s) hors programmation</small>)}
                 </td>
                 <td style={td}>
                   <strong>{formaterPct(l.s.couvertureTotale)}</strong>
@@ -129,7 +130,7 @@ function CarteScores({ scores }) {
         </table>
       </div>
       <small style={{ opacity: 0.75, display: "block", marginTop: "6px" }}>
-        Chaque service compte selon son poids. Seuls les services pour lesquels votre structure est éligible comptent dans le score.
+        Chaque service compte selon son poids. Les services programmés pour votre structure comptent dans le score. Un service offert hors programmation devient automatiquement éligible.
       </small>
     </div>
   );
