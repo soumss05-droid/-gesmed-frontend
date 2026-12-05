@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import "./FicheSituation.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
@@ -589,7 +589,7 @@ export default function FicheSituation({ session }) {
                   <span className="fiche-indice-valeur">
                     {fiche.performanceGestion.indice === null ? "—" : String(fiche.performanceGestion.indice).replace(".", ",")}
                   </span>
-                  <span className="fiche-indice-sur">sur 100</span>
+                  <span className="fiche-indice-sur">{fiche.performanceGestion.indice === null ? "donn\u00e9es insuffisantes" : "sur 100"}</span>
                 </div>
                 <div className="fiche-barres-h">
                   {fiche.performanceGestion.composantes.map((c) => (
@@ -610,7 +610,7 @@ export default function FicheSituation({ session }) {
                 </div>
               </div>
               <p className="fiche-legende">
-                L'indice est la moyenne pondérée des quatre composantes ci-dessus (poids entre parenthèses). Il permet de comparer les structures entre elles.
+                L'indice est la moyenne pondérée des quatre composantes ci-dessus (poids entre parenthèses). Il permet de comparer les structures entre elles. L'indice n'est calcul&eacute; que si la disponibilit&eacute; des produits est &eacute;valuable (stock enregistr&eacute;) ; les composantes &laquo; Non &eacute;valu&eacute; &raquo; sont exclues du calcul.
               </p>
             </section>
           )}
