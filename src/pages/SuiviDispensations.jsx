@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import "./EnregistrerDispensation.css";
 import BoutonsExport from "../components/BoutonsExport";
 import { useLangue, SelecteurLangue } from "../i18n.jsx";
@@ -12,8 +12,10 @@ const LIBELLES_TYPE = {
   SERVICE: "Autre service",
   AUTRE: "Autre",
 };
+const TYPES = ["PATIENT", "LABORATOIRE", "MATERNITE", "SERVICE", "AUTRE"];
 
 const LIGNES_PAR_PAGE = 25;
+const LIGNES_MAX_EXPORT = 20000;
 
 const PROGRAMMES = [
   { cle: "VIH", label: "VIH" },
@@ -23,24 +25,6 @@ const PROGRAMMES = [
   { cle: "IO", label: "Infections opportunistes" },
   { cle: "AUTRES", label: "Autres produits" },
 ];
-
-function programmeDe(categorie) {
-  const c = String(categorie || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if (c.startsWith("arv") || c.startsWith("tests rapides")) return "VIH";
-  if (c.startsWith("hepatites")) return "HEP";
-  if (c.startsWith("tb") || c.startsWith("cartouches")) return "TB";
-  if (c.startsWith("paludisme")) return "PALU";
-  if (c.startsWith("io -") || c.startsWith("io ")) return "IO";
-  return "AUTRES";
-}
-
-function patientAvecCode(l) {
-  return l.typeBeneficiaire === "PATIENT" && /^\d{3,15}$/.test(String(l.beneficiaire || ""));
-}
-
-function patientSansCode(l) {
-  return l.typeBeneficiaire === "PATIENT" && !patientAvecCode(l);
-}
 
 function celluleCsv(v) {
   const s = String(v === null || v === undefined ? "" : v);
@@ -87,142 +71,148 @@ function ChampRecherche({ libelle, options, onChoix, placeholder, idListe, tr })
 
 export default function SuiviDispensations({ onRetour }) {
   const { t: tr, dir } = useLangue();
+
+  // Dates et zone : appliquees avec le bouton "Generer le rapport".
   const [dateDebut, setDateDebut] = useState("");
   const [dateFin, setDateFin] = useState("");
   const [drsId, setDrsId] = useState("");
   const [moughataaId, setMoughataaId] = useState("");
   const [etablissementId, setEtablissementId] = useState("");
-  const [rapport, setRapport] = useState(null);
-  const [chargement, setChargement] = useState(false);
-  const [erreur, setErreur] = useState(null);
-  const [page, setPage] = useState(0);
 
+  // Filtres : appliques automatiquement (les textes apres une courte pause).
   const [filtreType, setFiltreType] = useState("");
   const [filtreCode, setFiltreCode] = useState("");
-  const [recherche, setRecherche] = useState("");
   const [filtreProgramme, setFiltreProgramme] = useState("");
-  const [filtreProduit, setFiltreProduit] = useState("");
+  const [produitSaisi, setProduitSaisi] = useState("");
+  const [produitApplique, setProduitApplique] = useState("");
+  const [rechercheSaisie, setRechercheSaisie] = useState("");
+  const [rechercheApplique, setRechercheApplique] = useState("");
 
-  async function charger() {
+  const [rapport, setRapport] = useState(null);
+  const [chargement, setChargement] = useState(false);
+  const [exportEnCours, setExportEnCours] = useState(false);
+  const [erreur, setErreur] = useState(null);
+  const compteur = useRef(0);
+
+  function construireParams(pageNum, taille) {
+    const params = new URLSearchParams();
+    if (dateDebut) params.set("dateDebut", dateDebut);
+    if (dateFin) params.set("dateFin", dateFin);
+    if (etablissementId) params.set("etablissementId", etablissementId);
+    else if (moughataaId) params.set("moughataaId", moughataaId);
+    else if (drsId) params.set("drsId", drsId);
+    if (filtreType) params.set("type", filtreType);
+    if (filtreCode) params.set("code", filtreCode);
+    if (filtreProgramme) params.set("programme", filtreProgramme);
+    if (produitApplique.trim()) params.set("produit", produitApplique.trim());
+    if (rechercheApplique.trim()) params.set("recherche", rechercheApplique.trim());
+    params.set("page", String(pageNum));
+    params.set("taille", String(taille));
+    return params;
+  }
+
+  async function appeler(pageNum, taille) {
+    const token = localStorage.getItem("SYGIMS_token");
+    const res = await fetch(API_URL + "/stocks/dispensation/rapport?" + construireParams(pageNum, taille).toString(), {
+      headers: { Authorization: "Bearer " + token },
+      cache: "no-store",
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.erreur || "Impossible de charger le rapport de dispensation.");
+    return data;
+  }
+
+  async function charger(pageNum) {
+    const numero = ++compteur.current;
     setChargement(true);
     setErreur(null);
     try {
-      const token = localStorage.getItem("SYGIMS_token");
-      const params = new URLSearchParams();
-      if (dateDebut) params.set("dateDebut", dateDebut);
-      if (dateFin) params.set("dateFin", dateFin);
-      if (etablissementId) params.set("etablissementId", etablissementId);
-      else if (moughataaId) params.set("moughataaId", moughataaId);
-      else if (drsId) params.set("drsId", drsId);
-      const res = await fetch(API_URL + "/stocks/dispensation/rapport?" + params.toString(), {
-        headers: { Authorization: "Bearer " + token },
-        cache: "no-store",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.erreur || "Impossible de charger le rapport de dispensation.");
+      const data = await appeler(pageNum, LIGNES_PAR_PAGE);
+      if (numero !== compteur.current) return;
       setRapport(data);
-      setPage(0);
     } catch (err) {
+      if (numero !== compteur.current) return;
       setErreur(tr(err.message || "Connexion instable, r\u00e9essayez."));
     } finally {
-      setChargement(false);
+      if (numero === compteur.current) setChargement(false);
     }
   }
 
+  // Courte pause apres la frappe avant d'interroger le serveur.
   useEffect(() => {
-    charger();
+    const t = setTimeout(() => setProduitApplique(produitSaisi), 400);
+    return () => clearTimeout(t);
+  }, [produitSaisi]);
+  useEffect(() => {
+    const t = setTimeout(() => setRechercheApplique(rechercheSaisie), 400);
+    return () => clearTimeout(t);
+  }, [rechercheSaisie]);
+
+  // Chargement initial et a chaque changement de filtre (retour a la page 1).
+  useEffect(() => {
+    charger(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [filtreType, filtreCode, filtreProgramme, produitApplique, rechercheApplique]);
 
   const lignes = rapport ? rapport.lignes : [];
+  const pagination = rapport && rapport.pagination ? rapport.pagination : { page: 1, pages: 1, total: 0 };
   const regions = rapport && rapport.regions ? rapport.regions : [];
   const toutesMoughataas = rapport && rapport.moughataas ? rapport.moughataas : [];
   const toutesFosa = rapport && rapport.etablissements ? rapport.etablissements : [];
+  const nomsProduits = rapport && rapport.produits ? rapport.produits : [];
 
-  const moughataasOptions = useMemo(
-    () => toutesMoughataas.filter((m) => !drsId || m.drsId === drsId).map((m) => ({ id: m.id, nom: m.nom })),
-    [toutesMoughataas, drsId]
-  );
-  const fosaOptions = useMemo(
-    () =>
-      toutesFosa
-        .filter((f) => (!drsId || f.drsId === drsId) && (!moughataaId || f.moughataaId === moughataaId))
-        .map((f) => ({ id: f.id, nom: f.nom })),
-    [toutesFosa, drsId, moughataaId]
-  );
+  const moughataasOptions = toutesMoughataas
+    .filter((m) => !drsId || m.drsId === drsId)
+    .map((m) => ({ id: m.id, nom: m.nom }));
+  const fosaOptions = toutesFosa
+    .filter((f) => (!drsId || f.drsId === drsId) && (!moughataaId || f.moughataaId === moughataaId))
+    .map((f) => ({ id: f.id, nom: f.nom }));
 
-  const typesPresents = useMemo(
-    () => Array.from(new Set(lignes.map((l) => l.typeBeneficiaire).filter(Boolean))),
-    [lignes]
-  );
-  const programmesPresents = useMemo(
-    () => PROGRAMMES.filter((g) => lignes.some((l) => programmeDe(l.categorie) === g.cle)),
-    [lignes]
-  );
-  const produitsPresents = useMemo(() => {
-    const noms = new Set();
-    for (const l of lignes) {
-      if (l.produit && (!filtreProgramme || programmeDe(l.categorie) === filtreProgramme)) noms.add(l.produit);
-    }
-    return Array.from(noms).sort((a, b) => String(a).localeCompare(String(b), "fr"));
-  }, [lignes, filtreProgramme]);
-
-  const lignesFiltrees = useMemo(() => {
-    const q = recherche.trim().toLowerCase();
-    const qp = filtreProduit.trim().toLowerCase();
-    return lignes.filter((l) => {
-      if (filtreType && l.typeBeneficiaire !== filtreType) return false;
-      if (filtreCode === "avec" && !patientAvecCode(l)) return false;
-      if (filtreCode === "sans" && !patientSansCode(l)) return false;
-      if (filtreProgramme && programmeDe(l.categorie) !== filtreProgramme) return false;
-      if (qp && !String(l.produit || "").toLowerCase().includes(qp)) return false;
-      if (q) {
-        const texte = [l.beneficiaire, l.produit, l.enregistrePar, l.etablissement].join(" ").toLowerCase();
-        if (!texte.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [lignes, filtreType, filtreCode, recherche, filtreProgramme, filtreProduit]);
-
-  const quantiteFiltree = useMemo(() => lignesFiltrees.reduce((s, l) => s + (Number(l.quantite) || 0), 0), [lignesFiltrees]);
-  const totalPages = Math.max(1, Math.ceil(lignesFiltrees.length / LIGNES_PAR_PAGE));
-  const lignesPage = useMemo(
-    () => lignesFiltrees.slice(page * LIGNES_PAR_PAGE, page * LIGNES_PAR_PAGE + LIGNES_PAR_PAGE),
-    [lignesFiltrees, page]
-  );
-
-  const filtreActif = filtreType || filtreCode || recherche || filtreProgramme || filtreProduit;
+  const filtreActif = filtreType || filtreCode || filtreProgramme || produitSaisi || rechercheSaisie;
 
   function reinitialiserFiltres() {
     setFiltreType("");
     setFiltreCode("");
-    setRecherche("");
     setFiltreProgramme("");
-    setFiltreProduit("");
-    setPage(0);
+    setProduitSaisi("");
+    setProduitApplique("");
+    setRechercheSaisie("");
+    setRechercheApplique("");
   }
 
-  function exporterCsv() {
-    const entetes = ["Date", "Formation sanitaire", "Produit", "Quantit\u00e9", "Type", "B\u00e9n\u00e9ficiaire / code", "Enregistr\u00e9 par"];
-    const rows = lignesFiltrees.map((l) => [
-      new Date(l.date).toLocaleDateString("fr-FR"),
-      l.etablissement,
-      l.produit,
-      l.quantite,
-      LIBELLES_TYPE[l.typeBeneficiaire] || l.typeBeneficiaire,
-      l.beneficiaire,
-      l.enregistrePar,
-    ]);
-    const texte = [entetes].concat(rows).map((r) => r.map(celluleCsv).join(";")).join("\r\n");
-    const blob = new Blob(["\ufeff" + texte], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "suivi-dispensations-" + new Date().toISOString().slice(0, 10) + ".csv";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+  async function exporterCsv() {
+    setExportEnCours(true);
+    setErreur(null);
+    try {
+      const data = await appeler(1, LIGNES_MAX_EXPORT);
+      const entetes = ["Date", "Formation sanitaire", "Produit", "Quantit\u00e9", "Type", "B\u00e9n\u00e9ficiaire / code", "Enregistr\u00e9 par"];
+      const rows = data.lignes.map((l) => [
+        new Date(l.date).toLocaleDateString("fr-FR"),
+        l.etablissement,
+        l.produit,
+        l.quantite,
+        LIBELLES_TYPE[l.typeBeneficiaire] || l.typeBeneficiaire,
+        l.beneficiaire,
+        l.enregistrePar,
+      ]);
+      const texte = [entetes].concat(rows).map((r) => r.map(celluleCsv).join(";")).join("\r\n");
+      const blob = new Blob(["\ufeff" + texte], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "suivi-dispensations-" + new Date().toISOString().slice(0, 10) + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      if (data.pagination && data.pagination.total > LIGNES_MAX_EXPORT) {
+        setErreur(tr("Export limit\u00e9 aux 20 000 lignes les plus r\u00e9centes : restreignez la p\u00e9riode ou la zone."));
+      }
+    } catch (err) {
+      setErreur(tr(err.message || "Connexion instable, r\u00e9essayez."));
+    } finally {
+      setExportEnCours(false);
+    }
   }
 
   return (
@@ -292,32 +282,27 @@ export default function SuiviDispensations({ onRetour }) {
             onChoix={(id) => setEtablissementId(id)}
           />
 
-          <button type="button" className="inventaire-bouton-secondaire" onClick={charger} disabled={chargement}>
+          <button type="button" className="inventaire-bouton-secondaire" onClick={() => charger(1)} disabled={chargement}>
             {chargement ? "..." : tr("G\u00e9n\u00e9rer le rapport")}
           </button>
         </div>
 
         {erreur && <p className="inventaire-erreur" role="alert">{erreur}</p>}
-        {rapport && rapport.tronque && (
-          <p className="inventaire-erreur" role="alert">
-            {tr("Trop de lignes : seules les plus r\u00e9centes sont affich\u00e9es. Restreignez la p\u00e9riode ou choisissez une zone plus petite.")}
-          </p>
-        )}
 
-        {rapport && lignes.length > 0 && (
+        {rapport && (
           <div className="inventaire-rapport-controles no-print">
             <label className="inventaire-champ-inline">
               {tr("Type")}
-              <select value={filtreType} onChange={(e) => { setFiltreType(e.target.value); setPage(0); }}>
+              <select value={filtreType} onChange={(e) => setFiltreType(e.target.value)}>
                 <option value="">{tr("Tous")}</option>
-                {typesPresents.map((t) => (
+                {TYPES.map((t) => (
                   <option key={t} value={t}>{tr(LIBELLES_TYPE[t] || t)}</option>
                 ))}
               </select>
             </label>
             <label className="inventaire-champ-inline">
               {tr("Code patient")}
-              <select value={filtreCode} onChange={(e) => { setFiltreCode(e.target.value); setPage(0); }}>
+              <select value={filtreCode} onChange={(e) => setFiltreCode(e.target.value)}>
                 <option value="">{tr("Tous")}</option>
                 <option value="avec">{tr("Patients avec code")}</option>
                 <option value="sans">{tr("Patients sans code")}</option>
@@ -325,9 +310,9 @@ export default function SuiviDispensations({ onRetour }) {
             </label>
             <label className="inventaire-champ-inline">
               {tr("Programme")}
-              <select value={filtreProgramme} onChange={(e) => { setFiltreProgramme(e.target.value); setPage(0); }}>
+              <select value={filtreProgramme} onChange={(e) => setFiltreProgramme(e.target.value)}>
                 <option value="">{tr("Tous")}</option>
-                {programmesPresents.map((g) => (
+                {PROGRAMMES.map((g) => (
                   <option key={g.cle} value={g.cle}>{g.label}</option>
                 ))}
               </select>
@@ -337,13 +322,13 @@ export default function SuiviDispensations({ onRetour }) {
               <input
                 type="search"
                 list="liste-produits"
-                value={filtreProduit}
+                value={produitSaisi}
                 placeholder={tr("Tapez le nom du produit...")}
                 autoComplete="off"
-                onChange={(e) => { setFiltreProduit(e.target.value); setPage(0); }}
+                onChange={(e) => setProduitSaisi(e.target.value)}
               />
               <datalist id="liste-produits">
-                {produitsPresents.map((nom) => (
+                {nomsProduits.map((nom) => (
                   <option key={nom} value={nom} />
                 ))}
               </datalist>
@@ -352,9 +337,9 @@ export default function SuiviDispensations({ onRetour }) {
               {tr("Recherche")}
               <input
                 type="search"
-                value={recherche}
+                value={rechercheSaisie}
                 placeholder={tr("Code, agent...")}
-                onChange={(e) => { setRecherche(e.target.value); setPage(0); }}
+                onChange={(e) => setRechercheSaisie(e.target.value)}
               />
             </label>
             {filtreActif && (
@@ -362,7 +347,9 @@ export default function SuiviDispensations({ onRetour }) {
                 {tr("R\u00e9initialiser")}
               </button>
             )}
-            <span>{lignesFiltrees.length} / {lignes.length} {tr("lignes")} &mdash; {tr("quantit\u00e9 totale")} : {quantiteFiltree}</span>
+            <span>
+              {pagination.total} {tr("lignes")} &mdash; {tr("quantit\u00e9 totale")} : {rapport.totalQuantite}
+            </span>
           </div>
         )}
 
@@ -383,7 +370,7 @@ export default function SuiviDispensations({ onRetour }) {
                 </p>
               </div>
 
-              {lignesFiltrees.length === 0 ? (
+              {pagination.total === 0 ? (
                 <p className="inventaire-vide">{tr("Aucune dispensation pour ces crit\u00e8res.")}</p>
               ) : (
                 <div className="inventaire-rapport-detail">
@@ -401,7 +388,7 @@ export default function SuiviDispensations({ onRetour }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {lignesPage.map((l, index) => (
+                        {lignes.map((l, index) => (
                           <tr key={l.id} className={index % 2 === 1 ? "inventaire-ligne-alternee" : undefined}>
                             <td>{new Date(l.date).toLocaleDateString("fr-FR")}</td>
                             <td>{l.etablissement}</td>
@@ -416,13 +403,23 @@ export default function SuiviDispensations({ onRetour }) {
                     </table>
                   </div>
 
-                  {totalPages > 1 && (
+                  {pagination.pages > 1 && (
                     <div className="inventaire-pagination no-print">
-                      <button type="button" className="inventaire-bouton-secondaire" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>
+                      <button
+                        type="button"
+                        className="inventaire-bouton-secondaire"
+                        onClick={() => charger(pagination.page - 1)}
+                        disabled={chargement || pagination.page <= 1}
+                      >
                         {tr("\u2190 Pr\u00e9c\u00e9dent")}
                       </button>
-                      <span>{tr("Page")} {page + 1} / {totalPages}</span>
-                      <button type="button" className="inventaire-bouton-secondaire" onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>
+                      <span>{tr("Page")} {pagination.page} / {pagination.pages}</span>
+                      <button
+                        type="button"
+                        className="inventaire-bouton-secondaire"
+                        onClick={() => charger(pagination.page + 1)}
+                        disabled={chargement || pagination.page >= pagination.pages}
+                      >
                         {tr("Suivant \u2192")}
                       </button>
                     </div>
@@ -432,8 +429,13 @@ export default function SuiviDispensations({ onRetour }) {
             </div>
 
             <div className="inventaire-rapport-controles no-print">
-              <button type="button" className="inventaire-bouton-secondaire" onClick={exporterCsv} disabled={lignesFiltrees.length === 0}>
-                {tr("Exporter en CSV (toutes les lignes filtr\u00e9es)")}
+              <button
+                type="button"
+                className="inventaire-bouton-secondaire"
+                onClick={exporterCsv}
+                disabled={exportEnCours || pagination.total === 0}
+              >
+                {exportEnCours ? "..." : tr("Exporter en CSV (toutes les lignes filtr\u00e9es)")}
               </button>
             </div>
             <BoutonsExport cibleId="suivi-dispensations" nomFichier="suivi-dispensations" />
