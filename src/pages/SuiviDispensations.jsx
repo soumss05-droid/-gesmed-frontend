@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import "./EnregistrerDispensation.css";
 import BoutonsExport from "../components/BoutonsExport";
 import { useLangue, SelecteurLangue } from "../i18n.jsx";
@@ -47,10 +47,50 @@ function celluleCsv(v) {
   return '"' + s.replace(/"/g, '""') + '"';
 }
 
+// Champ de saisie avec suggestions : on tape quelques lettres, la liste se
+// reduit aux noms correspondants. Le choix n'est pris en compte que lorsque
+// le texte correspond exactement a un nom de la liste.
+function ChampRecherche({ libelle, options, onChoix, placeholder, idListe, tr }) {
+  const [texte, setTexte] = useState("");
+  const [choisi, setChoisi] = useState(false);
+
+  function changer(valeur) {
+    setTexte(valeur);
+    const t = valeur.trim().toLowerCase();
+    const trouve = t ? options.find((o) => o.nom.toLowerCase() === t) : null;
+    setChoisi(Boolean(trouve));
+    onChoix(trouve ? trouve.id : "");
+  }
+
+  return (
+    <label className="inventaire-champ-inline">
+      {libelle}
+      <input
+        type="search"
+        list={idListe}
+        value={texte}
+        placeholder={placeholder}
+        autoComplete="off"
+        onChange={(e) => changer(e.target.value)}
+      />
+      <datalist id={idListe}>
+        {options.map((o) => (
+          <option key={o.id} value={o.nom} />
+        ))}
+      </datalist>
+      {texte.trim() !== "" && !choisi && (
+        <small>{tr("Choisissez un nom dans la liste propos\u00e9e.")}</small>
+      )}
+    </label>
+  );
+}
+
 export default function SuiviDispensations({ onRetour }) {
   const { t: tr, dir } = useLangue();
   const [dateDebut, setDateDebut] = useState("");
   const [dateFin, setDateFin] = useState("");
+  const [drsId, setDrsId] = useState("");
+  const [moughataaId, setMoughataaId] = useState("");
   const [etablissementId, setEtablissementId] = useState("");
   const [rapport, setRapport] = useState(null);
   const [chargement, setChargement] = useState(false);
@@ -61,7 +101,7 @@ export default function SuiviDispensations({ onRetour }) {
   const [filtreCode, setFiltreCode] = useState("");
   const [recherche, setRecherche] = useState("");
   const [filtreProgramme, setFiltreProgramme] = useState("");
-  const [filtreCategorie, setFiltreCategorie] = useState("");
+  const [filtreProduit, setFiltreProduit] = useState("");
 
   async function charger() {
     setChargement(true);
@@ -72,6 +112,8 @@ export default function SuiviDispensations({ onRetour }) {
       if (dateDebut) params.set("dateDebut", dateDebut);
       if (dateFin) params.set("dateFin", dateFin);
       if (etablissementId) params.set("etablissementId", etablissementId);
+      else if (moughataaId) params.set("moughataaId", moughataaId);
+      else if (drsId) params.set("drsId", drsId);
       const res = await fetch(API_URL + "/stocks/dispensation/rapport?" + params.toString(), {
         headers: { Authorization: "Bearer " + token },
         cache: "no-store",
@@ -93,6 +135,21 @@ export default function SuiviDispensations({ onRetour }) {
   }, []);
 
   const lignes = rapport ? rapport.lignes : [];
+  const regions = rapport && rapport.regions ? rapport.regions : [];
+  const toutesMoughataas = rapport && rapport.moughataas ? rapport.moughataas : [];
+  const toutesFosa = rapport && rapport.etablissements ? rapport.etablissements : [];
+
+  const moughataasOptions = useMemo(
+    () => toutesMoughataas.filter((m) => !drsId || m.drsId === drsId).map((m) => ({ id: m.id, nom: m.nom })),
+    [toutesMoughataas, drsId]
+  );
+  const fosaOptions = useMemo(
+    () =>
+      toutesFosa
+        .filter((f) => (!drsId || f.drsId === drsId) && (!moughataaId || f.moughataaId === moughataaId))
+        .map((f) => ({ id: f.id, nom: f.nom })),
+    [toutesFosa, drsId, moughataaId]
+  );
 
   const typesPresents = useMemo(
     () => Array.from(new Set(lignes.map((l) => l.typeBeneficiaire).filter(Boolean))),
@@ -102,29 +159,30 @@ export default function SuiviDispensations({ onRetour }) {
     () => PROGRAMMES.filter((g) => lignes.some((l) => programmeDe(l.categorie) === g.cle)),
     [lignes]
   );
-  const categoriesPresentes = useMemo(() => {
+  const produitsPresents = useMemo(() => {
     const noms = new Set();
     for (const l of lignes) {
-      if (l.categorie && (!filtreProgramme || programmeDe(l.categorie) === filtreProgramme)) noms.add(l.categorie);
+      if (l.produit && (!filtreProgramme || programmeDe(l.categorie) === filtreProgramme)) noms.add(l.produit);
     }
     return Array.from(noms).sort((a, b) => String(a).localeCompare(String(b), "fr"));
   }, [lignes, filtreProgramme]);
 
   const lignesFiltrees = useMemo(() => {
     const q = recherche.trim().toLowerCase();
+    const qp = filtreProduit.trim().toLowerCase();
     return lignes.filter((l) => {
       if (filtreType && l.typeBeneficiaire !== filtreType) return false;
       if (filtreCode === "avec" && !patientAvecCode(l)) return false;
       if (filtreCode === "sans" && !patientSansCode(l)) return false;
       if (filtreProgramme && programmeDe(l.categorie) !== filtreProgramme) return false;
-      if (filtreCategorie && l.categorie !== filtreCategorie) return false;
+      if (qp && !String(l.produit || "").toLowerCase().includes(qp)) return false;
       if (q) {
         const texte = [l.beneficiaire, l.produit, l.enregistrePar, l.etablissement].join(" ").toLowerCase();
         if (!texte.includes(q)) return false;
       }
       return true;
     });
-  }, [lignes, filtreType, filtreCode, recherche, filtreProgramme, filtreCategorie]);
+  }, [lignes, filtreType, filtreCode, recherche, filtreProgramme, filtreProduit]);
 
   const quantiteFiltree = useMemo(() => lignesFiltrees.reduce((s, l) => s + (Number(l.quantite) || 0), 0), [lignesFiltrees]);
   const totalPages = Math.max(1, Math.ceil(lignesFiltrees.length / LIGNES_PAR_PAGE));
@@ -133,24 +191,23 @@ export default function SuiviDispensations({ onRetour }) {
     [lignesFiltrees, page]
   );
 
-  const filtreActif = filtreType || filtreCode || recherche || filtreProgramme || filtreCategorie;
+  const filtreActif = filtreType || filtreCode || recherche || filtreProgramme || filtreProduit;
 
   function reinitialiserFiltres() {
     setFiltreType("");
     setFiltreCode("");
     setRecherche("");
     setFiltreProgramme("");
-    setFiltreCategorie("");
+    setFiltreProduit("");
     setPage(0);
   }
 
   function exporterCsv() {
-    const entetes = ["Date", "Formation sanitaire", "Produit", "Cat\u00e9gorie", "Quantit\u00e9", "Type", "B\u00e9n\u00e9ficiaire / code", "Enregistr\u00e9 par"];
+    const entetes = ["Date", "Formation sanitaire", "Produit", "Quantit\u00e9", "Type", "B\u00e9n\u00e9ficiaire / code", "Enregistr\u00e9 par"];
     const rows = lignesFiltrees.map((l) => [
       new Date(l.date).toLocaleDateString("fr-FR"),
       l.etablissement,
       l.produit,
-      l.categorie,
       l.quantite,
       LIBELLES_TYPE[l.typeBeneficiaire] || l.typeBeneficiaire,
       l.beneficiaire,
@@ -178,7 +235,7 @@ export default function SuiviDispensations({ onRetour }) {
 
       <section className="inventaire-carte">
         <p className="inventaire-sous-titre-carte">
-          {tr("Consultez les dispensations des formations sanitaires de votre p\u00e9rim\u00e8tre : filtrez par type de b\u00e9n\u00e9ficiaire (patient, laboratoire, maternit\u00e9), par code patient, par programme ou par cat\u00e9gorie de produit.")}
+          {tr("Consultez les dispensations des formations sanitaires de votre p\u00e9rim\u00e8tre : choisissez une r\u00e9gion, une moughataa ou une formation sanitaire, puis filtrez par type de b\u00e9n\u00e9ficiaire (patient, laboratoire, maternit\u00e9), par code patient, par programme ou par produit.")}
         </p>
 
         <div className="inventaire-rapport-controles">
@@ -190,15 +247,51 @@ export default function SuiviDispensations({ onRetour }) {
             {tr("Au")}
             <input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} />
           </label>
-          <label className="inventaire-champ-inline">
-            {tr("Formation sanitaire")}
-            <select value={etablissementId} onChange={(e) => setEtablissementId(e.target.value)}>
-              <option value="">{tr("Toutes")}</option>
-              {(rapport && rapport.etablissements ? rapport.etablissements : []).map((f) => (
-                <option key={f.id} value={f.id}>{f.nom}</option>
-              ))}
-            </select>
-          </label>
+
+          {regions.length > 1 && (
+            <label className="inventaire-champ-inline">
+              {tr("R\u00e9gion")}
+              <select
+                value={drsId}
+                onChange={(e) => {
+                  setDrsId(e.target.value);
+                  setMoughataaId("");
+                  setEtablissementId("");
+                }}
+              >
+                <option value="">{tr("Toutes")}</option>
+                {regions.map((r) => (
+                  <option key={r.id} value={r.id}>{r.nom}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {toutesMoughataas.length > 1 && (
+            <ChampRecherche
+              key={"mo-" + drsId}
+              libelle={tr("Moughataa")}
+              options={moughataasOptions}
+              placeholder={tr("Tapez le nom...")}
+              idListe="liste-moughataas"
+              tr={tr}
+              onChoix={(id) => {
+                setMoughataaId(id);
+                setEtablissementId("");
+              }}
+            />
+          )}
+
+          <ChampRecherche
+            key={"fo-" + drsId + "-" + moughataaId}
+            libelle={tr("Formation sanitaire")}
+            options={fosaOptions}
+            placeholder={tr("Tapez le nom...")}
+            idListe="liste-fosa"
+            tr={tr}
+            onChoix={(id) => setEtablissementId(id)}
+          />
+
           <button type="button" className="inventaire-bouton-secondaire" onClick={charger} disabled={chargement}>
             {chargement ? "..." : tr("G\u00e9n\u00e9rer le rapport")}
           </button>
@@ -207,7 +300,7 @@ export default function SuiviDispensations({ onRetour }) {
         {erreur && <p className="inventaire-erreur" role="alert">{erreur}</p>}
         {rapport && rapport.tronque && (
           <p className="inventaire-erreur" role="alert">
-            {tr("Trop de lignes : seules les plus r\u00e9centes sont affich\u00e9es. Restreignez la p\u00e9riode ou choisissez une formation sanitaire.")}
+            {tr("Trop de lignes : seules les plus r\u00e9centes sont affich\u00e9es. Restreignez la p\u00e9riode ou choisissez une zone plus petite.")}
           </p>
         )}
 
@@ -232,7 +325,7 @@ export default function SuiviDispensations({ onRetour }) {
             </label>
             <label className="inventaire-champ-inline">
               {tr("Programme")}
-              <select value={filtreProgramme} onChange={(e) => { setFiltreProgramme(e.target.value); setFiltreCategorie(""); setPage(0); }}>
+              <select value={filtreProgramme} onChange={(e) => { setFiltreProgramme(e.target.value); setPage(0); }}>
                 <option value="">{tr("Tous")}</option>
                 {programmesPresents.map((g) => (
                   <option key={g.cle} value={g.cle}>{g.label}</option>
@@ -240,20 +333,27 @@ export default function SuiviDispensations({ onRetour }) {
               </select>
             </label>
             <label className="inventaire-champ-inline">
-              {tr("Cat\u00e9gorie de produit")}
-              <select value={filtreCategorie} onChange={(e) => { setFiltreCategorie(e.target.value); setPage(0); }}>
-                <option value="">{tr("Toutes")}</option>
-                {categoriesPresentes.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+              {tr("Produit")}
+              <input
+                type="search"
+                list="liste-produits"
+                value={filtreProduit}
+                placeholder={tr("Tapez le nom du produit...")}
+                autoComplete="off"
+                onChange={(e) => { setFiltreProduit(e.target.value); setPage(0); }}
+              />
+              <datalist id="liste-produits">
+                {produitsPresents.map((nom) => (
+                  <option key={nom} value={nom} />
                 ))}
-              </select>
+              </datalist>
             </label>
             <label className="inventaire-champ-inline">
               {tr("Recherche")}
               <input
                 type="search"
                 value={recherche}
-                placeholder={tr("Code, produit, agent...")}
+                placeholder={tr("Code, agent...")}
                 onChange={(e) => { setRecherche(e.target.value); setPage(0); }}
               />
             </label>
@@ -262,7 +362,7 @@ export default function SuiviDispensations({ onRetour }) {
                 {tr("R\u00e9initialiser")}
               </button>
             )}
-            <span>{lignesFiltrees.length} / {lignes.length} {tr("lignes")} \u2014 {tr("quantit\u00e9 totale")} : {quantiteFiltree}</span>
+            <span>{lignesFiltrees.length} / {lignes.length} {tr("lignes")} &mdash; {tr("quantit\u00e9 totale")} : {quantiteFiltree}</span>
           </div>
         )}
 
@@ -294,7 +394,6 @@ export default function SuiviDispensations({ onRetour }) {
                           <th>{tr("Date")}</th>
                           <th>{tr("Formation sanitaire")}</th>
                           <th>{tr("Produit")}</th>
-                          <th>{tr("Cat\u00e9gorie")}</th>
                           <th>{tr("Quantit\u00e9")}</th>
                           <th>{tr("Type")}</th>
                           <th>{tr("B\u00e9n\u00e9ficiaire / code")}</th>
@@ -307,7 +406,6 @@ export default function SuiviDispensations({ onRetour }) {
                             <td>{new Date(l.date).toLocaleDateString("fr-FR")}</td>
                             <td>{l.etablissement}</td>
                             <td>{l.produit}</td>
-                            <td>{l.categorie}</td>
                             <td>{l.quantite}</td>
                             <td>{tr(LIBELLES_TYPE[l.typeBeneficiaire] || l.typeBeneficiaire)}</td>
                             <td>{l.beneficiaire}</td>
