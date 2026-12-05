@@ -167,6 +167,7 @@ export default function Dashboard({
   onMonAxe, // mon axe
   onConfigurationOffre, // config offre
   onCarteStock, // carte stock
+  onSuiviDispensations, // suivi dispensations
   onDestructions,
 }) {
   const { utilisateur } = session;
@@ -378,6 +379,7 @@ const libelleRole = programmeCoord ? t("Coordinateur") + " " + programmeCoord : 
       actions: [
         { roles: ["GESTIONNAIRE_CAMEC", "GAS_PROGRAMME_NATIONAL", "GESTIONNAIRE_DRS", "GAS_MOUGHATAA", "DIRECTEUR_DRS", "MEDECIN_CHEF_MOUGHATAA", "FORMATION_SANITAIRE", "RESPONSABLE_FORMATION_SANITAIRE", "MEDECIN_CHEF_CENTRE", "AUDITEUR"], icone: "boite", libelle: "Stock du réseau", onClick: onStockReseau },
         { roles: ["GAS_PROGRAMME_NATIONAL", "ADMIN", "GESTIONNAIRE_DRS", "DIRECTEUR_DRS", "GAS_MOUGHATAA", "MEDECIN_CHEF_MOUGHATAA"], icone: "graphique", libelle: "Carte des services", onClick: onCarteStock },
+    { roles: ["ADMIN", "GAS_PROGRAMME_NATIONAL", "DIRECTEUR_DRS", "MEDECIN_CHEF_MOUGHATAA"], icone: "liste", libelle: "Suivi des dispensations", onClick: onSuiviDispensations }, // suivi dispensations
         { roles: ["GESTIONNAIRE_CAMEC", "ADMIN"], icone: "camion", libelle: "Rentrée des produits", onClick: onRentreeCamec },
         { roles: ["GAS_MOUGHATAA", "GESTIONNAIRE_DRS", "FORMATION_SANITAIRE", "GAS_PROGRAMME_NATIONAL", "AUDITEUR"], icone: "camion", libelle: "Saisie initiale de stock", onClick: onRentreeCamec },
         { roles: ["GESTIONNAIRE_CAMEC", "GESTIONNAIRE_DRS", "GAS_MOUGHATAA", "FORMATION_SANITAIRE"], icone: "liste", libelle: "Inventaire physique", onClick: onInventairePhysique },

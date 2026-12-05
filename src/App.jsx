@@ -6,6 +6,7 @@ import ValidationRequisitions from "./pages/ValidationRequisitions";
 import AnnulationsAValider from "./pages/AnnulationsAValider";
 import StockReseau from "./pages/StockReseau";
 import EnregistrerDispensation from "./pages/EnregistrerDispensation";
+import SuiviDispensations from "./pages/SuiviDispensations";
 import ConfirmerReception from "./pages/ConfirmerReception";
 import EnregistrerRentreeCamec from "./pages/EnregistrerRentreeCamec";
 import InventairePhysique from "./pages/InventairePhysique";
@@ -89,6 +90,7 @@ function App() {
     if (vue === "mon-axe") return <MonAxe onRetour={retour} />; // mon axe
     if (vue === "configuration-offre") return <ConfigurationOffre onRetour={retour} />; // config offre
     if (vue === "carte-stock") return <CarteStock onRetour={retour} />; // carte stock
+  if (vue === "suivi-dispensations") return <SuiviDispensations onRetour={retour} />; // suivi dispensations
 
     return (
       <Dashboard
@@ -121,6 +123,7 @@ function App() {
         onMonAxe={() => ouvrir("mon-axe")} // mon axe
         onConfigurationOffre={() => ouvrir("configuration-offre")} // config offre
         onCarteStock={() => ouvrir("carte-stock")} // carte stock
+        onSuiviDispensations={() => ouvrir("suivi-dispensations")} // suivi dispensations
       />
     );
   }
