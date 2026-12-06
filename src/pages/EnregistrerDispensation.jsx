@@ -216,7 +216,7 @@ export default function EnregistrerDispensation({ session, onRetour }) {
       return;
     }
     if (codeGuichetInvalide) {
-      setErreur(tr("Le code guichet doit contenir uniquement des chiffres (3 \u00e0 15)."));
+      setErreur(tr("Le code du patient doit contenir des lettres, des chiffres ou des tirets (3 \u00e0 20 caract\u00e8res), avec au moins un chiffre."));
       return;
     }
 
@@ -458,7 +458,7 @@ export default function EnregistrerDispensation({ session, onRetour }) {
   const codeGuichetInvalide =
     typeBeneficiaire === "PATIENT" &&
     beneficiaire.trim() !== "" &&
-    !/^\d{3,15}$/.test(beneficiaire.trim());
+    !/^(?=.*\d)[A-Za-z0-9-]{3,20}$/.test(beneficiaire.trim());
 
   const typeDerniereDispensation = derniereDispensation
     ? TYPES_BENEFICIAIRE.find((t) => t.valeur === derniereDispensation.typeBeneficiaire)
@@ -690,12 +690,12 @@ export default function EnregistrerDispensation({ session, onRetour }) {
 
                 {typeChoisi && (
                   <label className="dispensation-label">
-                    {typeBeneficiaire === "PATIENT" ? tr("Code guichet (chiffres)") : tr(typeChoisi.labelChamp)}
+                    {typeBeneficiaire === "PATIENT" ? tr("Code du patient") : tr(typeChoisi.labelChamp)}
                     <input
                       type="text"
                       value={beneficiaire}
                       onChange={(e) => setBeneficiaire(e.target.value)}
-                      placeholder={typeBeneficiaire === "PATIENT" ? tr("Chiffres uniquement (obligatoire pour VIH, h\u00e9patites, TB)") : tr(typeChoisi.placeholder)} inputMode={typeBeneficiaire === "PATIENT" ? "numeric" : undefined} style={codeGuichetInvalide ? { borderColor: "#c0392b" } : undefined}
+                      placeholder={typeBeneficiaire === "PATIENT" ? tr("Code du patient (obligatoire pour ARV, cotrimoxazole, TPT)") : tr(typeChoisi.placeholder)} autoCapitalize={typeBeneficiaire === "PATIENT" ? "characters" : undefined} style={codeGuichetInvalide ? { borderColor: "#c0392b" } : undefined}
                     />
                   </label>
                 )}
