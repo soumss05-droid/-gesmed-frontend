@@ -5,6 +5,8 @@ import "./DispensationMobile.css";
 import "./DispensationMontants.css";
 import "./DispensationAnnulation.css";
 import BoutonsExport from "../components/BoutonsExport";
+import FileHorsReseau from "../components/FileHorsReseau";
+import { lireFile, ajouterALaFile, supprimerDeLaFile, synchroniser, nouvelIdentifiant, sauverCatalogue, lireCatalogue, MESSAGE_MISE_EN_FILE, MESSAGE_ECHEC_FILE } from "../horsReseau";
 import { useLangue, SelecteurLangue } from "../i18n.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
@@ -70,6 +72,33 @@ export default function EnregistrerDispensation({ session, onRetour }) {
   const [erreurAnnulation, setErreurAnnulation] = useState(null);
   const [messageAnnulation, setMessageAnnulation] = useState(null);
 
+  // Hors reseau : file d'attente des dispensations et copie locale des produits
+  const [enAttente, setEnAttente] = useState(() => lireFile(session));
+  const [messageFile, setMessageFile] = useState(null);
+  const [synchro, setSynchro] = useState(false);
+  const [catalogueDuCache, setCatalogueDuCache] = useState(null);
+
+  async function lancerSynchro() {
+    setSynchro(true);
+    try {
+      const r = await synchroniser(session, API_URL);
+      setEnAttente(r.file);
+      if (r.envoyees > 0) {
+        setMessageFile(r.message);
+        chargerRapportDispensation();
+      }
+    } finally {
+      setSynchro(false);
+    }
+  }
+
+  useEffect(() => {
+    lancerSynchro();
+    window.addEventListener("online", lancerSynchro);
+    return () => window.removeEventListener("online", lancerSynchro);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Dernière dispensation enregistrée — sert à générer l'ordonnance/le
   // bordereau juste après l'enregistrement, avec le nom du produit (le
   // serveur ne renvoie que des ids) retrouvé dans le catalogue déjà chargé.
@@ -100,9 +129,18 @@ export default function EnregistrerDispensation({ session, onRetour }) {
         const token = localStorage.getItem("SYGIMS_token");
         const res = await fetch(`${API_URL}/produits`, { headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) throw new Error("Impossible de charger le catalogue produits.");
-        setProduits(await res.json());
+        const liste = await res.json();
+        setProduits(liste);
+        setCatalogueDuCache(null);
+        sauverCatalogue(session, liste);
       } catch (err) {
         setErreur(tr(err.message || "Connexion instable, réessayez."));
+        const copie = lireCatalogue(session);
+        if (copie) {
+          setProduits(copie.liste);
+          setCatalogueDuCache(copie.date);
+          setErreur(null);
+        }
       } finally {
         setChargementProduits(false);
       }
@@ -223,15 +261,39 @@ export default function EnregistrerDispensation({ session, onRetour }) {
     setEnvoi(true);
     try {
       const token = localStorage.getItem("SYGIMS_token");
-      const res = await fetch(API_URL + "/stocks/dispensation/panier", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({
-          lignes: panier.map((l) => ({ produitId: l.produitId, quantite: Number(l.quantite) })),
+      const clientId = nouvelIdentifiant();
+      const lignesEnvoi = panier.map((l) => ({ produitId: l.produitId, quantite: Number(l.quantite) }));
+      let res;
+      try {
+        res = await fetch(API_URL + "/stocks/dispensation/panier", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+          body: JSON.stringify({
+            clientId,
+            lignes: lignesEnvoi,
+            typeBeneficiaire,
+            beneficiaire: beneficiaire.trim(),
+          }),
+        });
+      } catch (reseau) {
+        // Pas de reseau : la dispensation est gardee sur l'appareil, envoyee plus tard.
+        const fileMiseAJour = ajouterALaFile(session, {
+          clientId,
+          lignes: lignesEnvoi,
           typeBeneficiaire,
           beneficiaire: beneficiaire.trim(),
-        }),
-      });
+          dateDispensation: new Date().toISOString(),
+          resume: panier.map((l) => ({ nom: nomProduit(l.produitId), quantite: Number(l.quantite) })),
+        });
+        if (!fileMiseAJour) {
+          setErreur(tr(MESSAGE_ECHEC_FILE));
+          return;
+        }
+        setEnAttente(fileMiseAJour);
+        reinitialiserFormulaire();
+        setMessageFile(MESSAGE_MISE_EN_FILE);
+        return;
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.erreur || "La dispensation n'a pas pu être enregistrée.");
 
@@ -700,6 +762,7 @@ export default function EnregistrerDispensation({ session, onRetour }) {
                   </label>
                 )}
 
+                <FileHorsReseau file={enAttente} message={messageFile} synchro={synchro} catalogueDuCache={catalogueDuCache} onSynchroniser={lancerSynchro} onSupprimer={(id) => setEnAttente(supprimerDeLaFile(session, id))} tr={tr} />
                 {erreur && <p className="dispensation-erreur" role="alert">{erreur}</p>}
 
                 <button type="submit" className="dispensation-bouton" disabled={envoi || panier.length === 0 || manqueDeStock}>
