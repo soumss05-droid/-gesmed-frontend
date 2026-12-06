@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+﻿import { useState, useRef, useEffect } from "react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import * as XLSX from "xlsx";
@@ -91,7 +91,17 @@ export default function BoutonsExport({ cibleId, nomFichier = "document" }) {
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const largeurPage = pdf.internal.pageSize.getWidth();
     const hauteurImage = (canvas.height * largeurPage) / canvas.width;
-    pdf.addImage(image, "PNG", 0, 0, largeurPage, hauteurImage);
+    const hauteurPage = pdf.internal.pageSize.getHeight();
+    let position = 0;
+    let restant = hauteurImage;
+    pdf.addImage(image, "PNG", 0, position, largeurPage, hauteurImage);
+    restant -= hauteurPage;
+    while (restant > 0) {
+      position -= hauteurPage;
+      pdf.addPage();
+      pdf.addImage(image, "PNG", 0, position, largeurPage, hauteurImage);
+      restant -= hauteurPage;
+    }
     pdf.save(`${nomFichier}.pdf`);
   }
 

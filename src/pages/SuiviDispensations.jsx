@@ -16,6 +16,7 @@ const TYPES = ["PATIENT", "LABORATOIRE", "MATERNITE", "SERVICE", "AUTRE"];
 
 const LIGNES_PAR_PAGE = 25;
 const LIGNES_MAX_EXPORT = 20000;
+const LIGNES_MAX_IMPRESSION = 1000;
 
 const PROGRAMMES = [
   { cle: "VIH", label: "VIH" },
@@ -91,6 +92,8 @@ export default function SuiviDispensations({ onRetour }) {
   const [rapport, setRapport] = useState(null);
   const [chargement, setChargement] = useState(false);
   const [exportEnCours, setExportEnCours] = useState(false);
+  const [modeComplet, setModeComplet] = useState(false);
+  const [selection, setSelection] = useState({});
   const [erreur, setErreur] = useState(null);
   const compteur = useRef(0);
 
@@ -122,12 +125,12 @@ export default function SuiviDispensations({ onRetour }) {
     return data;
   }
 
-  async function charger(pageNum) {
+  async function charger(pageNum, complet = modeComplet) {
     const numero = ++compteur.current;
     setChargement(true);
     setErreur(null);
     try {
-      const data = await appeler(pageNum, LIGNES_PAR_PAGE);
+      const data = await appeler(pageNum, complet ? LIGNES_MAX_IMPRESSION : LIGNES_PAR_PAGE);
       if (numero !== compteur.current) return;
       setRapport(data);
     } catch (err) {
@@ -178,6 +181,29 @@ export default function SuiviDispensations({ onRetour }) {
     setProduitApplique("");
     setRechercheSaisie("");
     setRechercheApplique("");
+  }
+
+  const nbSelectionnees = lignes.filter((l) => selection[l.id]).length;
+  const selectionActive = nbSelectionnees > 0;
+
+  function basculerLigne(id) {
+    setSelection((s) => {
+      const n = { ...s };
+      if (n[id]) delete n[id];
+      else n[id] = true;
+      return n;
+    });
+  }
+
+  function basculerTout(coche) {
+    setSelection((s) => {
+      const n = { ...s };
+      for (const l of lignes) {
+        if (coche) n[l.id] = true;
+        else delete n[l.id];
+      }
+      return n;
+    });
   }
 
   async function exporterCsv() {
@@ -378,6 +404,14 @@ export default function SuiviDispensations({ onRetour }) {
                     <table className="inventaire-table inventaire-table-rapport">
                       <thead>
                         <tr>
+                          <th className="no-print">
+                            <input
+                              type="checkbox"
+                              aria-label={tr("Tout s\u00e9lectionner")}
+                              checked={lignes.length > 0 && lignes.every((l) => selection[l.id])}
+                              onChange={(e) => basculerTout(e.target.checked)}
+                            />
+                          </th>
                           <th>{tr("Date")}</th>
                           <th>{tr("Formation sanitaire")}</th>
                           <th>{tr("Produit")}</th>
@@ -389,7 +423,18 @@ export default function SuiviDispensations({ onRetour }) {
                       </thead>
                       <tbody>
                         {lignes.map((l, index) => (
-                          <tr key={l.id} className={index % 2 === 1 ? "inventaire-ligne-alternee" : undefined}>
+                          <tr
+                            key={l.id}
+                            className={[index % 2 === 1 ? "inventaire-ligne-alternee" : "", selectionActive && !selection[l.id] ? "no-print" : ""].join(" ").trim() || undefined}
+                          >
+                            <td className="no-print">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(selection[l.id])}
+                                onChange={() => basculerLigne(l.id)}
+                                aria-label={tr("S\u00e9lectionner la ligne")}
+                              />
+                            </td>
                             <td>{new Date(l.date).toLocaleDateString("fr-FR")}</td>
                             <td>{l.etablissement}</td>
                             <td>{l.produit}</td>
@@ -403,7 +448,7 @@ export default function SuiviDispensations({ onRetour }) {
                     </table>
                   </div>
 
-                  {pagination.pages > 1 && (
+                  {!modeComplet && pagination.pages > 1 && (
                     <div className="inventaire-pagination no-print">
                       <button
                         type="button"
@@ -437,6 +482,38 @@ export default function SuiviDispensations({ onRetour }) {
               >
                 {exportEnCours ? "..." : tr("Exporter en CSV (toutes les lignes filtr\u00e9es)")}
               </button>
+            </div>
+            <div className="inventaire-rapport-controles no-print">
+              {!modeComplet ? (
+                <button
+                  type="button"
+                  className="inventaire-bouton-secondaire"
+                  onClick={() => { setModeComplet(true); charger(1, true); }}
+                  disabled={chargement || pagination.total === 0}
+                >
+                  {tr("Afficher toutes les lignes")}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="inventaire-bouton-secondaire"
+                  onClick={() => { setModeComplet(false); charger(1, false); }}
+                  disabled={chargement}
+                >
+                  {tr("Revenir \u00e0 l'affichage par pages")}
+                </button>
+              )}
+              {selectionActive && (
+                <>
+                  <span>{nbSelectionnees} {tr("ligne(s) s\u00e9lectionn\u00e9e(s) : seules ces lignes seront imprim\u00e9es ou export\u00e9es.")}</span>
+                  <button type="button" className="inventaire-bouton-secondaire" onClick={() => setSelection({})}>
+                    {tr("Tout d\u00e9s\u00e9lectionner")}
+                  </button>
+                </>
+              )}
+              {modeComplet && pagination.total > LIGNES_MAX_IMPRESSION && (
+                <span>{tr("Seules les 1000 premi\u00e8res lignes sont affich\u00e9es : affinez les filtres ou utilisez l'export CSV.")}</span>
+              )}
             </div>
             <BoutonsExport cibleId="suivi-dispensations" nomFichier="suivi-dispensations" />
           </>
