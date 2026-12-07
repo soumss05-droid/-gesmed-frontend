@@ -80,6 +80,8 @@ async function appelApi(chemin, options, token) {
   return data;
 }
 
+import AdminStocks from "../components/AdminStocks";
+
 export default function AdminPanel({ onRetour }) {
   const token = localStorage.getItem("SYGIMS_token");
 
@@ -1559,153 +1561,17 @@ export default function AdminPanel({ onRetour }) {
           </table>
         </>
       ) : onglet === "stocks" ? (
-        <>
-          <div className="admin-reconciliation">
-            <button
-              type="button"
-              className="admin-bouton"
-              onClick={reconcilierStocksLots}
-              disabled={reconciliationEnCours}
-            >
-              {reconciliationEnCours ? "Réconciliation en cours..." : "Réconcilier stocks / lots"}
-            </button>
-            <p className="admin-reconciliation-note">
-              Recale la quantité théorique de chaque stock sur la somme réelle de ses lots —
-              à lancer si des produits affichent un stock sans numéro de lot ni péremption dans "Stock du réseau".
-            </p>
-            {reconciliationResultat && (
-              reconciliationResultat.length === 0 ? (
-                <p className="admin-message">Aucun écart détecté : tous les stocks sont déjà cohérents avec leurs lots.</p>
-              ) : (
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Établissement</th>
-                      <th>Produit</th>
-                      <th>Avant</th>
-                      <th>Après (réel)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {reconciliationResultat.map((d, i) => (
-                      <tr key={i}>
-                        <td>{d.etablissement || "—"}</td>
-                        <td>{d.produit || "—"}</td>
-                        <td>{d.avant}</td>
-                        <td>{d.apres}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )
-            )}
-          </div>
-
-          <div className="admin-filtres">
-            <div className="admin-champ">
-              <label>Produit</label>
-              <select value={filtreLotProduit} onChange={(e) => setFiltreLotProduit(e.target.value)}>
-                <option value="">Tous</option>
-                {produits.map((p) => (
-                  <option key={p.id} value={p.id}>{p.nom}</option>
-                ))}
-              </select>
-            </div>
-            <div className="admin-champ">
-              <label>Wilaya</label>
-              <select
-                value={filtreLotDrs}
-                onChange={(e) => {
-                  setFiltreLotDrs(e.target.value);
-                  setFiltreLotMoughataa("");
-                  setFiltreLotFosa("");
-                }}
-              >
-                <option value="">Toutes</option>
-                {drsListe.map((d) => (
-                  <option key={d.id} value={d.nom}>{d.nom}</option>
-                ))}
-              </select>
-            </div>
-            <div className="admin-champ">
-              <label>Moughataa</label>
-              <select value={filtreLotMoughataa} onChange={(e) => {
-                setFiltreLotMoughataa(e.target.value);
-                setFiltreLotFosa("");
-              }}>
-                <option value="">Toutes</option>
-                {moughataas
-                  .filter((m) => !filtreLotDrs || m.drs?.nom === filtreLotDrs)
-                  .map((m) => (
-                    <option key={m.id} value={m.nom}>{m.nom}</option>
-                  ))}
-              </select>
-            </div>
-            <div className="admin-champ">
-              <label>GAS/Formation sanitaire</label>
-              <select
-                value={filtreLotFosa}
-                onChange={(e) => setFiltreLotFosa(e.target.value)}
-                disabled={!filtreLotMoughataa}
-              >
-                <option value="">{filtreLotMoughataa ? "Toutes" : "Choisir d'abord une Moughataa"}</option>
-                {etablissements
-                  .filter((x) => (x.type === "FORMATION_SANITAIRE" || x.type === "GAS_MOUGHATAA") && x.moughataa?.nom === filtreLotMoughataa)
-                  .sort((a, b) => (a.type === "GAS_MOUGHATAA" ? 0 : 1) - (b.type === "GAS_MOUGHATAA" ? 0 : 1) || String(a.nom).localeCompare(String(b.nom)))
-                  .map((x) => (
-                    <option key={x.id} value={x.id}>{x.type === "GAS_MOUGHATAA" ? x.nom + " (GAS)" : x.nom}</option>
-                  ))}
-              </select>
-            </div>
-            <div className="admin-champ">
-              <label>Péremption du</label>
-              <input type="date" value={filtreLotDateDebut} onChange={(e) => setFiltreLotDateDebut(e.target.value)} />
-            </div>
-            <div className="admin-champ">
-              <label>Péremption au</label>
-              <input type="date" value={filtreLotDateFin} onChange={(e) => setFiltreLotDateFin(e.target.value)} />
-            </div>
-          </div>
-
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Produit</th>
-                <th>Établissement</th>
-                <th>Niveau</th>
-                <th>Numéro de lot</th>
-                <th>Péremption</th>
-                <th>Quantité</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lots
-                .filter((l) => !filtreLotProduit || l.produitId === filtreLotProduit)
-                .filter((l) => !filtreLotNiveau || l.etablissement?.type === filtreLotNiveau)
-                .filter((l) => !filtreLotDrs || (l.etablissement?.drs?.nom || l.etablissement?.moughataa?.drs?.nom) === filtreLotDrs)
-                .filter((l) => !filtreLotMoughataa || l.etablissement?.moughataa?.nom === filtreLotMoughataa)
-                .filter((l) => !filtreLotFosa || l.etablissement?.id === filtreLotFosa)
-                .filter((l) => !filtreLotDateDebut || new Date(l.datePeremption) >= new Date(filtreLotDateDebut))
-                .filter((l) => !filtreLotDateFin || new Date(l.datePeremption) <= new Date(filtreLotDateFin + "T23:59:59"))
-                .map((l) => (
-                  <tr key={l.id}>
-                    <td>{l.produit?.nom || "—"}</td>
-                    <td>{l.etablissement?.nom || "—"}</td>
-                    <td>{LIBELLE_NIVEAU_STOCK[l.etablissement?.type] || l.etablissement?.type || "—"}</td>
-                    <td>{l.numeroLot}</td>
-                    <td>
-                      {new Date(l.datePeremption).toLocaleDateString("fr-FR", {
-                        day: "2-digit",
-                        month: "2-digit",
-                        year: "numeric",
-                      })}
-                    </td>
-                    <td>{l.quantite}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </>
+        <AdminStocks
+          lots={lots}
+          produits={produits}
+          drsListe={drsListe}
+          moughataas={moughataas}
+          etablissements={etablissements}
+          libelleNiveau={LIBELLE_NIVEAU_STOCK}
+          reconcilierStocksLots={reconcilierStocksLots}
+          reconciliationEnCours={reconciliationEnCours}
+          reconciliationResultat={reconciliationResultat}
+        />
       ) : onglet === "produits" || onglet === "marges" ? (
         null
       ) : (
