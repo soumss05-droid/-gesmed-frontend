@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { genererRapportPdf, genererRapportExcel } from "./rapportStock";
 import "./AdminStocks.css";
 
@@ -77,9 +77,112 @@ function EnteteTri({ cle, libelle, tri, onTri, numerique }) {
   );
 }
 
+const STYLE_RESUME = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: 8,
+  padding: "8px 10px",
+  border: "1px solid rgba(127, 127, 127, 0.5)",
+  borderRadius: 6,
+  cursor: "pointer",
+  listStyle: "none",
+  background: "Canvas",
+  color: "CanvasText",
+};
+
+const STYLE_LISTE = {
+  position: "absolute",
+  zIndex: 20,
+  left: 0,
+  right: 0,
+  top: "100%",
+  marginTop: 4,
+  maxHeight: 280,
+  overflowY: "auto",
+  padding: 8,
+  background: "Canvas",
+  color: "CanvasText",
+  border: "1px solid rgba(127, 127, 127, 0.5)",
+  borderRadius: 8,
+  boxShadow: "0 8px 24px rgba(0, 0, 0, 0.18)",
+};
+
+const STYLE_OPTION = {
+  display: "flex",
+  alignItems: "flex-start",
+  gap: 8,
+  padding: "5px 4px",
+  fontSize: "0.9rem",
+  fontWeight: 400,
+  opacity: 1,
+  cursor: "pointer",
+};
+
+const STYLE_CASE = { width: "auto", padding: 0, marginTop: 3 };
+
+// Liste deroulante a cases a cocher : plusieurs valeurs possibles.
+function ChoixMultiples({ libelle, options, valeurs, onChange, large }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    function fermerSiExterieur(e) {
+      if (ref.current && ref.current.open && !ref.current.contains(e.target)) {
+        ref.current.open = false;
+      }
+    }
+    document.addEventListener("mousedown", fermerSiExterieur);
+    return () => document.removeEventListener("mousedown", fermerSiExterieur);
+  }, []);
+
+  const resume =
+    valeurs.length === 0
+      ? "Tous"
+      : valeurs.length === 1
+      ? options.find((o) => o.valeur === valeurs[0])?.libelle || "1 sélectionné"
+      : valeurs.length + " sélectionnés";
+
+  function basculer(valeur) {
+    onChange(valeurs.includes(valeur) ? valeurs.filter((v) => v !== valeur) : [...valeurs, valeur]);
+  }
+
+  return (
+    <div className={"as-champ" + (large ? " as-champ-large" : "")}>
+      <label>{libelle}</label>
+      <details ref={ref} style={{ position: "relative" }}>
+        <summary style={STYLE_RESUME}>
+          <span>{resume}</span>
+          <span aria-hidden="true">▾</span>
+        </summary>
+        <div style={STYLE_LISTE}>
+          {options.length === 0 ? (
+            <p style={{ margin: 0, opacity: 0.7, fontSize: "0.85rem" }}>Aucun choix disponible.</p>
+          ) : (
+            options.map((o) => (
+              <label key={o.valeur} style={STYLE_OPTION}>
+                <input
+                  type="checkbox"
+                  style={STYLE_CASE}
+                  checked={valeurs.includes(o.valeur)}
+                  onChange={() => basculer(o.valeur)}
+                />
+                <span>{o.libelle}</span>
+              </label>
+            ))
+          )}
+          {valeurs.length > 0 && (
+            <button type="button" className="as-bouton-discret" style={{ marginTop: 6 }} onClick={() => onChange([])}>
+              Tout désélectionner
+            </button>
+          )}
+        </div>
+      </details>
+    </div>
+  );
+}
+
 export default function AdminStocks({
   lots = VIDE,
-  produits = VIDE,
   drsListe = VIDE,
   moughataas = VIDE,
   etablissements = VIDE,
@@ -89,7 +192,9 @@ export default function AdminStocks({
   reconciliationResultat,
 }) {
   const [sousOnglet, setSousOnglet] = useState("apercu");
-  const [fProduit, setFProduit] = useState("");
+  const [fProgrammes, setFProgrammes] = useState([]);
+  const [fCategories, setFCategories] = useState([]);
+  const [fProduits, setFProduits] = useState([]);
   const [fNiveau, setFNiveau] = useState("");
   const [fDrs, setFDrs] = useState("");
   const [fMoughataa, setFMoughataa] = useState("");
@@ -100,11 +205,56 @@ export default function AdminStocks({
 
   const aujourdhui = useMemo(() => debutDuJour(), []);
   const nomNiveau = (type) => libelleNiveau[type] || type || "—";
-  const drsDuLot = (l) => l.etablissement?.drs?.nom || l.etablissement?.moughataa?.drs?.nom || "";
+
+  const programmesOptions = useMemo(() => {
+    const m = new Map();
+    lots.forEach((l) => {
+      const p = l.produit?.programme;
+      if (p?.id) m.set(p.id, p.nom || p.id);
+    });
+    return [...m.entries()]
+      .map(([valeur, libelle]) => ({ valeur, libelle }))
+      .sort((a, b) => a.libelle.localeCompare(b.libelle, "fr"));
+  }, [lots]);
+
+  const categoriesOptions = useMemo(() => {
+    const s = new Set();
+    lots.forEach((l) => {
+      const c = l.produit?.categorie;
+      if (c && String(c).trim() !== "") s.add(c);
+    });
+    return [...s]
+      .map((c) => ({ valeur: c, libelle: c }))
+      .sort((a, b) => String(a.libelle).localeCompare(String(b.libelle), "fr"));
+  }, [lots]);
+
+  const nomsProduits = useMemo(() => {
+    const m = new Map();
+    lots.forEach((l) => {
+      if (l.produit?.id) m.set(l.produit.id, l.produit.nom || l.produit.id);
+    });
+    return m;
+  }, [lots]);
+
+  const produitsOptions = useMemo(() => {
+    const m = new Map();
+    lots.forEach((l) => {
+      const p = l.produit;
+      if (!p?.id) return;
+      if (fProgrammes.length > 0 && !fProgrammes.includes(p.programme?.id)) return;
+      if (fCategories.length > 0 && !fCategories.includes(p.categorie)) return;
+      m.set(p.id, p.nom || p.id);
+    });
+    return [...m.entries()]
+      .map(([valeur, libelle]) => ({ valeur, libelle }))
+      .sort((a, b) => a.libelle.localeCompare(b.libelle, "fr"));
+  }, [lots, fProgrammes, fCategories]);
 
   const lotsPerimetre = useMemo(() => {
     return lots
-      .filter((l) => !fProduit || l.produitId === fProduit)
+      .filter((l) => fProgrammes.length === 0 || fProgrammes.includes(l.produit?.programme?.id))
+      .filter((l) => fCategories.length === 0 || fCategories.includes(l.produit?.categorie))
+      .filter((l) => fProduits.length === 0 || fProduits.includes(l.produitId))
       .filter((l) => !fNiveau || l.etablissement?.type === fNiveau)
       .filter((l) => !fDrs || (l.etablissement?.drs?.nom || l.etablissement?.moughataa?.drs?.nom || "") === fDrs)
       .filter((l) => !fMoughataa || l.etablissement?.moughataa?.nom === fMoughataa)
@@ -113,7 +263,7 @@ export default function AdminStocks({
         const jours = joursRestants(l.datePeremption, aujourdhui);
         return { ...l, jours, statut: statutDuLot(jours) };
       });
-  }, [lots, fProduit, fNiveau, fDrs, fMoughataa, fFosa, aujourdhui]);
+  }, [lots, fProgrammes, fCategories, fProduits, fNiveau, fDrs, fMoughataa, fFosa, aujourdhui]);
 
   const lotsDetail = useMemo(() => {
     const debut = fDateDebut ? new Date(fDateDebut) : null;
@@ -219,7 +369,9 @@ export default function AdminStocks({
   }
 
   function reinitialiserFiltres() {
-    setFProduit("");
+    setFProgrammes([]);
+    setFCategories([]);
+    setFProduits([]);
     setFNiveau("");
     setFDrs("");
     setFMoughataa("");
@@ -228,28 +380,66 @@ export default function AdminStocks({
     setFDateFin("");
   }
 
-  const filtresActifs = Boolean(fProduit || fNiveau || fDrs || fMoughataa || fFosa || fDateDebut || fDateFin);
-  const produitNom = produits.find((p) => p.id === fProduit)?.nom;
+  const filtresActifs = Boolean(
+    fProgrammes.length || fCategories.length || fProduits.length || fNiveau || fDrs || fMoughataa || fFosa || fDateDebut || fDateFin
+  );
   const fosaNom = etablissements.find((x) => x.id === fFosa)?.nom;
+  const listeCourte = (noms) => (noms.length > 3 ? noms.length + " sélectionnés" : noms.join(", "));
+
   const perimetre =
-    [produitNom, fNiveau ? nomNiveau(fNiveau) : "", fDrs, fMoughataa, fosaNom].filter(Boolean).join(" · ") ||
-    "Tout le réseau";
+    [
+      fProgrammes.length ? "Programme : " + listeCourte(programmesOptions.filter((o) => fProgrammes.includes(o.valeur)).map((o) => o.libelle)) : "",
+      fCategories.length ? "Catégorie : " + listeCourte(fCategories) : "",
+      fProduits.length ? "Produit : " + listeCourte(fProduits.map((id) => nomsProduits.get(id) || id)) : "",
+      fNiveau ? "Niveau : " + nomNiveau(fNiveau) : "",
+      fDrs ? "Wilaya : " + fDrs.replace(/^DRS\s+/i, "") : "",
+      fMoughataa ? "Moughataa : " + fMoughataa : "",
+      fosaNom ? "Structure : " + fosaNom : "",
+    ]
+      .filter(Boolean)
+      .join(" ; ") || "Tout le réseau";
+
+  const lieu = fosaNom
+    ? "dans la structure " + fosaNom
+    : fMoughataa
+    ? "dans la moughataa de " + fMoughataa
+    : fDrs
+    ? "dans la wilaya de " + fDrs.replace(/^DRS\s+/i, "")
+    : fNiveau
+    ? "au niveau " + nomNiveau(fNiveau)
+    : "dans l'ensemble du réseau";
+
+  const titresOfficiels = {
+    apercu: "Situation des stocks des intrants et médicaments " + lieu,
+    lots: "État des stocks des intrants et médicaments " + lieu,
+    alertes: "Alertes de péremption des intrants et médicaments " + lieu,
+  };
+  const titreOfficiel = titresOfficiels[sousOnglet] || titresOfficiels.lots;
+
   const dateDuJour = new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
   const dateIso = new Date().toISOString().slice(0, 10);
 
   const barreFiltres = (
     <div className="as-filtres no-print">
-      <div className="as-champ as-champ-large">
-        <label>Produit</label>
-        <select value={fProduit} onChange={(e) => setFProduit(e.target.value)}>
-          <option value="">Tous les produits</option>
-          {produits.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nom}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ChoixMultiples
+        libelle="Programme"
+        options={programmesOptions}
+        valeurs={fProgrammes}
+        onChange={(v) => {
+          setFProgrammes(v);
+          setFProduits([]);
+        }}
+      />
+      <ChoixMultiples
+        libelle="Catégorie de produit"
+        options={categoriesOptions}
+        valeurs={fCategories}
+        onChange={(v) => {
+          setFCategories(v);
+          setFProduits([]);
+        }}
+      />
+      <ChoixMultiples libelle="Produit" options={produitsOptions} valeurs={fProduits} onChange={setFProduits} large />
       <div className="as-champ">
         <label>Niveau</label>
         <select value={fNiveau} onChange={(e) => setFNiveau(e.target.value)}>
@@ -357,7 +547,7 @@ export default function AdminStocks({
     const base = { perimetre, dateEdition: dateDuJour, nomFichier: "stock-" + sousOnglet + "-" + dateIso };
 
     const texteDelai = (l) => {
-      if (l.statut === "perime") return "P\u00e9rim\u00e9 depuis " + Math.abs(l.jours) + " j";
+      if (l.statut === "perime") return "Périmé depuis " + Math.abs(l.jours) + " j";
       if (l.statut === "proche") return l.jours === 0 ? "Expire aujourd'hui" : "Dans " + l.jours + " j";
       if (l.statut === "ok") return "Valide";
       return "-";
@@ -370,12 +560,12 @@ export default function AdminStocks({
 
     const colonnesLot = [
       { libelle: "Produit", cle: "produit", poids: 4 },
-      { libelle: "\u00c9tablissement", cle: "etablissement", poids: 2.8 },
+      { libelle: "Établissement", cle: "etablissement", poids: 2.8 },
       { libelle: "Niveau", cle: "niveau", poids: 2 },
-      { libelle: "N\u00b0 de lot", cle: "numeroLot", poids: 2.2 },
-      { libelle: "P\u00e9remption", cle: "peremption", poids: 2 },
-      { libelle: "D\u00e9lai", cle: "delai", poids: 2.6 },
-      { libelle: "Quantit\u00e9", cle: "quantite", poids: 1.4, align: "right" },
+      { libelle: "N° de lot", cle: "numeroLot", poids: 2.2 },
+      { libelle: "Péremption", cle: "peremption", poids: 2 },
+      { libelle: "Délai", cle: "delai", poids: 2.6 },
+      { libelle: "Quantité", cle: "quantite", poids: 1.4, align: "right" },
     ];
     const ligneLot = (l) => ({
       produit: l.produit?.nom || "-",
@@ -390,10 +580,10 @@ export default function AdminStocks({
     if (sousOnglet === "lots") {
       return {
         ...base,
-        titre: "Stock du r\u00e9seau - d\u00e9tail par lot",
+        titre: titreOfficiel,
         sections: [
           {
-            titre: "D\u00e9tail par lot",
+            titre: "Détail par lot",
             colonnes: colonnesLot,
             lignes: lotsDetail.map(ligneLot),
             pied: { produit: "Total", quantite: totalDetail },
@@ -405,10 +595,10 @@ export default function AdminStocks({
     if (sousOnglet === "alertes") {
       return {
         ...base,
-        titre: "Stock du r\u00e9seau - alertes de p\u00e9remption",
+        titre: titreOfficiel,
         sections: [
           {
-            titre: "Lots p\u00e9rim\u00e9s ou proches de la p\u00e9remption",
+            titre: "Lots périmés ou proches de la péremption",
             colonnes: colonnesLot,
             lignes: alertes.map(ligneLot),
           },
@@ -420,15 +610,15 @@ export default function AdminStocks({
       { libelle: "Produits en stock", valeur: formaterNombre(indicateurs.produits), brut: indicateurs.produits },
       { libelle: "Structures avec stock", valeur: formaterNombre(indicateurs.structures), brut: indicateurs.structures },
       { libelle: "Lots", valeur: formaterNombre(indicateurs.lots), brut: indicateurs.lots },
-      { libelle: "Quantit\u00e9 totale", valeur: formaterNombre(indicateurs.quantite), brut: indicateurs.quantite },
+      { libelle: "Quantité totale", valeur: formaterNombre(indicateurs.quantite), brut: indicateurs.quantite },
       {
-        libelle: "Lots p\u00e9rim\u00e9s",
+        libelle: "Lots périmés",
         valeur: formaterNombre(indicateurs.perimes),
         brut: indicateurs.perimes,
         ton: indicateurs.perimes > 0 ? "danger" : "",
       },
       {
-        libelle: "Lots \u00e0 moins de " + SEUIL_PROCHE + " jours",
+        libelle: "Lots à moins de " + SEUIL_PROCHE + " jours",
         valeur: formaterNombre(indicateurs.proches),
         brut: indicateurs.proches,
         ton: indicateurs.proches > 0 ? "alerte" : "",
@@ -436,7 +626,7 @@ export default function AdminStocks({
     ];
     return {
       ...base,
-      titre: "Stock du r\u00e9seau - vue d'ensemble",
+      titre: titreOfficiel,
       indicateurs: indicateursRapport,
       sections: [
         {
@@ -446,7 +636,7 @@ export default function AdminStocks({
             { libelle: "Structures", cle: "structures", poids: 1.4, align: "right" },
             { libelle: "Produits", cle: "produits", poids: 1.4, align: "right" },
             { libelle: "Lots", cle: "lots", poids: 1, align: "right" },
-            { libelle: "Quantit\u00e9", cle: "quantite", poids: 1.4, align: "right" },
+            { libelle: "Quantité", cle: "quantite", poids: 1.4, align: "right" },
           ],
           lignes: parNiveau.map((g) => ({
             niveau: nomNiveau(g.type),
@@ -462,8 +652,8 @@ export default function AdminStocks({
             { libelle: "Produit", cle: "produit", poids: 5 },
             { libelle: "Structures", cle: "structures", poids: 1.4, align: "right" },
             { libelle: "Lots", cle: "lots", poids: 1, align: "right" },
-            { libelle: "Quantit\u00e9", cle: "quantite", poids: 1.4, align: "right" },
-            { libelle: "Premi\u00e8re p\u00e9remption", cle: "premiere", poids: 2.2 },
+            { libelle: "Quantité", cle: "quantite", poids: 1.4, align: "right" },
+            { libelle: "Première péremption", cle: "premiere", poids: 2.2 },
           ],
           lignes: parProduit.map((g) => ({
             produit: g.nom,
@@ -482,7 +672,7 @@ export default function AdminStocks({
     try {
       await genererRapportPdf(construireRapport());
     } catch (e) {
-      window.alert("Impossible de g\u00e9n\u00e9rer le PDF : " + (e && e.message ? e.message : e));
+      window.alert("Impossible de générer le PDF : " + (e && e.message ? e.message : e));
     } finally {
       setExportEnCours(false);
     }
@@ -492,7 +682,7 @@ export default function AdminStocks({
     try {
       genererRapportExcel(construireRapport());
     } catch (e) {
-      window.alert("Impossible de g\u00e9n\u00e9rer le fichier Excel : " + (e && e.message ? e.message : e));
+      window.alert("Impossible de générer le fichier Excel : " + (e && e.message ? e.message : e));
     }
   }
 
@@ -532,7 +722,7 @@ export default function AdminStocks({
           </span>
           <div className="as-exports no-print">
             <button type="button" className="as-bouton-export" onClick={exporterPdf} disabled={exportEnCours}>
-              {exportEnCours ? "G\u00e9n\u00e9ration..." : "Rapport PDF"}
+              {exportEnCours ? "Génération..." : "Rapport PDF"}
             </button>
             <button type="button" className="as-bouton-export" onClick={exporterExcel}>
               Excel (.xlsx)
@@ -543,7 +733,7 @@ export default function AdminStocks({
 
       {sousOnglet === "apercu" && (
         <div id="export-stock-admin" className="as-zone">
-          {entetePerimetre("Stock du réseau — vue d'ensemble")}
+          {entetePerimetre(titreOfficiel)}
           <div className="as-cartes">
             <Carte titre="Produits en stock" valeur={formaterNombre(indicateurs.produits)} />
             <Carte titre="Structures avec stock" valeur={formaterNombre(indicateurs.structures)} />
@@ -625,7 +815,7 @@ export default function AdminStocks({
 
       {sousOnglet === "lots" && (
         <div id="export-stock-admin" className="as-zone">
-          {entetePerimetre("Stock du réseau — détail par lot")}
+          {entetePerimetre(titreOfficiel)}
           {lotsDetail.length === 0 ? (
             <p className="as-vide">Aucun lot ne correspond à ces filtres.</p>
           ) : (
@@ -671,7 +861,7 @@ export default function AdminStocks({
 
       {sousOnglet === "alertes" && (
         <div id="export-stock-admin" className="as-zone">
-          {entetePerimetre("Stock du réseau — alertes de péremption")}
+          {entetePerimetre(titreOfficiel)}
           {alertes.length === 0 ? (
             <p className="as-vide">Aucun lot périmé ni proche de la péremption dans ce périmètre.</p>
           ) : (
