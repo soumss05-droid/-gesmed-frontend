@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
 import "./InventairePhysique.css";
 import BoutonsExport from "../components/BoutonsExport";
 
@@ -46,6 +46,8 @@ export default function InventairePhysique({ session, onRetour }) {
   // lignes supplémentaires dans le même tableau, avec une quantité
   // théorique de 0 puisqu'ils n'existent pas encore en base.
   const [nouveauxLots, setNouveauxLots] = useState([]); // [{ produitId, produitNom, numeroLot, datePeremption, quantitePhysique }]
+  const [suggestionsLots, setSuggestionsLots] = useState([]);
+  const minuterieLots = useRef(null);
   const [formNouveauLot, setFormNouveauLot] = useState({
     produitId: "",
     numeroLot: "",
@@ -194,6 +196,40 @@ export default function InventairePhysique({ session, onRetour }) {
     return stocks.filter((s) => !s.lots || s.lots.length === 0).map((s) => s.produit);
   }, [stocks]);
 
+  // Numero de lot : majuscules, espaces nettoyes, suggestions des lots deja connus.
+  function saisirNumeroLotInv(valeur) {
+    const maj = valeur.toUpperCase().replace(/\s+/g, " ").replace(/^\s+/, "");
+    setFormNouveauLot((f) => ({ ...f, numeroLot: maj }));
+    clearTimeout(minuterieLots.current);
+    if (maj.trim().length < 2) {
+      setSuggestionsLots([]);
+      return;
+    }
+    minuterieLots.current = setTimeout(async () => {
+      try {
+        const token = localStorage.getItem("SYGIMS_token");
+        const res = await fetch(API_URL + "/stocks/lots-connus?q=" + encodeURIComponent(maj.trim()), {
+          headers: { Authorization: "Bearer " + token },
+        });
+        const data = await res.json();
+        setSuggestionsLots(res.ok && Array.isArray(data) ? data : []);
+      } catch (err) {
+        setSuggestionsLots([]);
+      }
+    }, 250);
+  }
+
+  // Choix d'un lot deja connu : reprend le numero, le produit et la date de peremption.
+  function choisirLotConnuInv(lot) {
+    setFormNouveauLot((f) => ({
+      ...f,
+      numeroLot: lot.numeroLot,
+      produitId: lot.produitId,
+      datePeremption: lot.datePeremption,
+    }));
+    setSuggestionsLots([]);
+  }
+
   function ajouterNouveauLot() {
     const { produitId, numeroLot, datePeremption, quantitePhysique } = formNouveauLot;
     if (!produitId || !numeroLot.trim() || !datePeremption || quantitePhysique === "") return;
@@ -205,12 +241,13 @@ export default function InventairePhysique({ session, onRetour }) {
       {
         produitId,
         produitNom: produit?.nom || "",
-        numeroLot: numeroLot.trim(),
+        numeroLot: numeroLot.trim().replace(/\s+/g, " ").toUpperCase(),
         datePeremption,
         quantitePhysique: Number(quantitePhysique),
       },
     ]);
     setFormNouveauLot({ produitId: "", numeroLot: "", datePeremption: "", quantitePhysique: "" });
+    setSuggestionsLots([]);
   }
 
   // Le bouton "Ajouter ce lot" reste désactivé tant que les quatre champs ne
@@ -419,7 +456,8 @@ export default function InventairePhysique({ session, onRetour }) {
                   type="text"
                   placeholder="N° de lot"
                   value={formNouveauLot.numeroLot}
-                  onChange={(e) => setFormNouveauLot((f) => ({ ...f, numeroLot: e.target.value }))}
+                  onChange={(e) => saisirNumeroLotInv(e.target.value)}
+                  autoComplete="off"
                 />
                 <input
                   type="date"
@@ -442,6 +480,49 @@ export default function InventairePhysique({ session, onRetour }) {
                   Ajouter ce lot
                 </button>
               </div>
+
+              {formNouveauLot.numeroLot.trim().length >= 2 && suggestionsLots.length > 0 && (
+                <ul
+                  style={{
+                    listStyle: "none",
+                    margin: "6px 0",
+                    padding: 0,
+                    border: "1px solid #cbd5d1",
+                    borderRadius: 6,
+                    background: "#fff",
+                    maxHeight: 220,
+                    overflowY: "auto",
+                  }}
+                >
+                  <li style={{ padding: "6px 10px", fontSize: 12, color: "#4b5b57", background: "#f1f5f4" }}>
+                    {"Lots d\u00e9j\u00e0 connus \u2014 cliquez pour reprendre le produit et la p\u00e9remption"}
+                  </li>
+                  {suggestionsLots.map((l) => (
+                    <li key={l.numeroLot + "|" + l.produitId}>
+                      <button
+                        type="button"
+                        onClick={() => choisirLotConnuInv(l)}
+                        style={{
+                          display: "block",
+                          width: "100%",
+                          textAlign: "left",
+                          padding: "8px 10px",
+                          border: "none",
+                          background: "transparent",
+                          cursor: "pointer",
+                          fontSize: 14,
+                        }}
+                      >
+                        <strong>{l.numeroLot}</strong>
+                        {" \u2014 "}
+                        {l.produitNom}
+                        {" \u2014 p\u00e9remption "}
+                        {l.datePeremption.split("-").reverse().join("/")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
               {nouveauxLots.length > 0 && (
                 <div className="inventaire-lots-ajoutes">
