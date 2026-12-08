@@ -653,7 +653,7 @@ export default function AdminStocks({
             { libelle: "Structures", cle: "structures", poids: 1.4, align: "right" },
             { libelle: "Lots", cle: "lots", poids: 1, align: "right" },
             { libelle: "Quantité", cle: "quantite", poids: 1.4, align: "right" },
-            { libelle: "Première péremption", cle: "premiere", poids: 2.2 },
+            { libelle: "Première péremption", cle: "premiere", poids: 2.2, align: "right" },
           ],
           lignes: parProduit.map((g) => ({
             produit: g.nom,
@@ -828,7 +828,7 @@ export default function AdminStocks({
                     <th className="as-num">Structures</th>
                     <th className="as-num">Lots</th>
                     <th className="as-num">Quantité</th>
-                    <th>Première péremption</th>
+                    <th className="as-num">Première péremption</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -838,7 +838,7 @@ export default function AdminStocks({
                       <td className="as-num">{g.structures}</td>
                       <td className="as-num">{g.lots}</td>
                       <td className="as-num">{g.quantite}</td>
-                      <td>{formaterDate(g.prochaine)}</td>
+                      <td className="as-num">{formaterDate(g.prochaine)}</td>
                     </tr>
                   ))}
                 </tbody>
