@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import BoutonsExport from "./BoutonsExport";
+import { genererRapportPdf, genererRapportExcel } from "./rapportStock";
 import "./AdminStocks.css";
 
 const JOUR_MS = 24 * 60 * 60 * 1000;
@@ -351,6 +351,150 @@ export default function AdminStocks({
   }
 
   const totalDetail = lotsDetail.reduce((s, l) => s + (Number(l.quantite) || 0), 0);
+  const [exportEnCours, setExportEnCours] = useState(false);
+
+  function construireRapport() {
+    const base = { perimetre, dateEdition: dateDuJour, nomFichier: "stock-" + sousOnglet + "-" + dateIso };
+
+    const texteDelai = (l) => {
+      if (l.statut === "perime") return "P\u00e9rim\u00e9 depuis " + Math.abs(l.jours) + " j";
+      if (l.statut === "proche") return l.jours === 0 ? "Expire aujourd'hui" : "Dans " + l.jours + " j";
+      if (l.statut === "ok") return "Valide";
+      return "-";
+    };
+    const celluleDelai = (l) => ({ texte: texteDelai(l), statut: l.statut === "inconnu" ? null : l.statut });
+    const cellulePeremption = (valeur) => {
+      const d = new Date(valeur);
+      return Number.isNaN(d.getTime()) ? "-" : { texte: formaterDate(valeur), brut: d };
+    };
+
+    const colonnesLot = [
+      { libelle: "Produit", cle: "produit", poids: 4 },
+      { libelle: "\u00c9tablissement", cle: "etablissement", poids: 2.8 },
+      { libelle: "Niveau", cle: "niveau", poids: 2 },
+      { libelle: "N\u00b0 de lot", cle: "numeroLot", poids: 2.2 },
+      { libelle: "P\u00e9remption", cle: "peremption", poids: 2 },
+      { libelle: "D\u00e9lai", cle: "delai", poids: 2.6 },
+      { libelle: "Quantit\u00e9", cle: "quantite", poids: 1.4, align: "right" },
+    ];
+    const ligneLot = (l) => ({
+      produit: l.produit?.nom || "-",
+      etablissement: l.etablissement?.nom || "-",
+      niveau: nomNiveau(l.etablissement?.type),
+      numeroLot: l.numeroLot,
+      peremption: cellulePeremption(l.datePeremption),
+      delai: celluleDelai(l),
+      quantite: Number(l.quantite) || 0,
+    });
+
+    if (sousOnglet === "lots") {
+      return {
+        ...base,
+        titre: "Stock du r\u00e9seau - d\u00e9tail par lot",
+        sections: [
+          {
+            titre: "D\u00e9tail par lot",
+            colonnes: colonnesLot,
+            lignes: lotsDetail.map(ligneLot),
+            pied: { produit: "Total", quantite: totalDetail },
+          },
+        ],
+      };
+    }
+
+    if (sousOnglet === "alertes") {
+      return {
+        ...base,
+        titre: "Stock du r\u00e9seau - alertes de p\u00e9remption",
+        sections: [
+          {
+            titre: "Lots p\u00e9rim\u00e9s ou proches de la p\u00e9remption",
+            colonnes: colonnesLot,
+            lignes: alertes.map(ligneLot),
+          },
+        ],
+      };
+    }
+
+    const indicateursRapport = [
+      { libelle: "Produits en stock", valeur: formaterNombre(indicateurs.produits), brut: indicateurs.produits },
+      { libelle: "Structures avec stock", valeur: formaterNombre(indicateurs.structures), brut: indicateurs.structures },
+      { libelle: "Lots", valeur: formaterNombre(indicateurs.lots), brut: indicateurs.lots },
+      { libelle: "Quantit\u00e9 totale", valeur: formaterNombre(indicateurs.quantite), brut: indicateurs.quantite },
+      {
+        libelle: "Lots p\u00e9rim\u00e9s",
+        valeur: formaterNombre(indicateurs.perimes),
+        brut: indicateurs.perimes,
+        ton: indicateurs.perimes > 0 ? "danger" : "",
+      },
+      {
+        libelle: "Lots \u00e0 moins de " + SEUIL_PROCHE + " jours",
+        valeur: formaterNombre(indicateurs.proches),
+        brut: indicateurs.proches,
+        ton: indicateurs.proches > 0 ? "alerte" : "",
+      },
+    ];
+    return {
+      ...base,
+      titre: "Stock du r\u00e9seau - vue d'ensemble",
+      indicateurs: indicateursRapport,
+      sections: [
+        {
+          titre: "Stock par niveau",
+          colonnes: [
+            { libelle: "Niveau", cle: "niveau", poids: 3 },
+            { libelle: "Structures", cle: "structures", poids: 1.4, align: "right" },
+            { libelle: "Produits", cle: "produits", poids: 1.4, align: "right" },
+            { libelle: "Lots", cle: "lots", poids: 1, align: "right" },
+            { libelle: "Quantit\u00e9", cle: "quantite", poids: 1.4, align: "right" },
+          ],
+          lignes: parNiveau.map((g) => ({
+            niveau: nomNiveau(g.type),
+            structures: g.structures,
+            produits: g.produits,
+            lots: g.lots,
+            quantite: g.quantite,
+          })),
+        },
+        {
+          titre: "Stock par produit",
+          colonnes: [
+            { libelle: "Produit", cle: "produit", poids: 5 },
+            { libelle: "Structures", cle: "structures", poids: 1.4, align: "right" },
+            { libelle: "Lots", cle: "lots", poids: 1, align: "right" },
+            { libelle: "Quantit\u00e9", cle: "quantite", poids: 1.4, align: "right" },
+            { libelle: "Premi\u00e8re p\u00e9remption", cle: "premiere", poids: 2.2 },
+          ],
+          lignes: parProduit.map((g) => ({
+            produit: g.nom,
+            structures: g.structures,
+            lots: g.lots,
+            quantite: g.quantite,
+            premiere: g.prochaine === null ? "-" : { texte: formaterDate(g.prochaine), brut: new Date(g.prochaine) },
+          })),
+        },
+      ],
+    };
+  }
+
+  async function exporterPdf() {
+    setExportEnCours(true);
+    try {
+      await genererRapportPdf(construireRapport());
+    } catch (e) {
+      window.alert("Impossible de g\u00e9n\u00e9rer le PDF : " + (e && e.message ? e.message : e));
+    } finally {
+      setExportEnCours(false);
+    }
+  }
+
+  function exporterExcel() {
+    try {
+      genererRapportExcel(construireRapport());
+    } catch (e) {
+      window.alert("Impossible de g\u00e9n\u00e9rer le fichier Excel : " + (e && e.message ? e.message : e));
+    }
+  }
 
   return (
     <div className="as-racine">
@@ -386,7 +530,14 @@ export default function AdminStocks({
               : `${indicateurs.lots} lot(s) dans le périmètre`}
             {filtresActifs ? " — filtres actifs" : " — tout le réseau"}
           </span>
-          <BoutonsExport cibleId="export-stock-admin" nomFichier={`stock-${sousOnglet}-${dateIso}`} />
+          <div className="as-exports no-print">
+            <button type="button" className="as-bouton-export" onClick={exporterPdf} disabled={exportEnCours}>
+              {exportEnCours ? "G\u00e9n\u00e9ration..." : "Rapport PDF"}
+            </button>
+            <button type="button" className="as-bouton-export" onClick={exporterExcel}>
+              Excel (.xlsx)
+            </button>
+          </div>
         </div>
       )}
 

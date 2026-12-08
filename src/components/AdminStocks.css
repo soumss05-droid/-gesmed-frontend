@@ -295,3 +295,24 @@
     font-size: 1.4rem;
   }
 }
+.as-exports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.as-bouton-export {
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: #0f4c40;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.as-bouton-export:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
