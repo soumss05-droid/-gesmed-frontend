@@ -678,6 +678,38 @@ export default function AdminStocks({
     }
   }
 
+  function exporterWord() {
+    const element = document.getElementById('export-stock-admin');
+    if (!element) return;
+    const clone = element.cloneNode(true);
+    clone.querySelectorAll('.no-print').forEach((n) => n.remove());
+    const entete =
+      '<div style="text-align:center">' +
+      '<p><b>RÉPUBLIQUE ISLAMIQUE DE MAURITANIE</b><br/>Honneur - Fraternité - Justice</p>' +
+      '<p><b>Ministère de la Santé</b></p></div>';
+    const style =
+      '<style>body{font-family:Arial,sans-serif;font-size:10pt}' +
+      'table{border-collapse:collapse;width:100%}' +
+      'th,td{border:1px solid #999;padding:4px 6px;text-align:left}' +
+      'th{background:#e5e7eb}h3{text-align:center;font-size:14pt}h4{font-size:11pt}' +
+      '.as-num{text-align:right}</style>';
+    const html =
+      '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+      '<head><meta charset="utf-8"><title>' + titreOfficiel + '</title>' + style + '</head>' +
+      '<body>' + entete + clone.innerHTML +
+      '<p style="font-size:8pt;color:#555">SYGIMS - Nouakchott, Mauritanie - www.sante.gov.mr</p>' +
+      '</body></html>';
+    const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+    const url = URL.createObjectURL(blob);
+    const lien = document.createElement('a');
+    lien.href = url;
+    lien.download = 'stock-' + sousOnglet + '-' + dateIso + '.doc';
+    document.body.appendChild(lien);
+    lien.click();
+    document.body.removeChild(lien);
+    URL.revokeObjectURL(url);
+  }
+
   function exporterExcel() {
     try {
       genererRapportExcel(construireRapport());
@@ -726,6 +758,9 @@ export default function AdminStocks({
             </button>
             <button type="button" className="as-bouton-export" onClick={exporterExcel}>
               Excel (.xlsx)
+            </button>
+            <button type="button" className="as-bouton-export" onClick={exporterWord}>
+              Word (.doc)
             </button>
           </div>
         </div>
