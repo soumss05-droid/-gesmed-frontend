@@ -127,6 +127,19 @@ export default function ValidationOffre({ onRetour }) {
   const aTraiter = detail ? detail.services.filter((s) => s.renseigne && s.statut === "EN_ATTENTE") : [];
   const nbDecisions = Object.keys(decisions).length;
 
+  // Validation en un clic : confirme toutes les reponses en attente telles que declarees
+  // (en gardant les corrections deja choisies a l'ecran), puis enregistre.
+  function validerEtEnregistrerTout() {
+    if (aTraiter.length === 0) return;
+    if (!window.confirm("Valider les " + aTraiter.length + " r\u00e9ponse(s) en attente telles que d\u00e9clar\u00e9es par l'\u00e9tablissement ?")) return;
+    const suite = { ...decisions };
+    for (const s of aTraiter) {
+      if (suite[s.serviceId] === undefined) suite[s.serviceId] = s.declare;
+    }
+    setDecisions(suite);
+    enregistrer(suite);
+  }
+
   function validerToutesEnAttente() {
     setMessage(null);
     setDecisions((d) => {
@@ -138,8 +151,9 @@ export default function ValidationOffre({ onRetour }) {
     });
   }
 
-  async function enregistrer() {
-    const liste_decisions = Object.keys(decisions).map((id) => ({ serviceId: id, valeur: decisions[id] }));
+  async function enregistrer(decisionsForcees) {
+    const source = decisionsForcees || decisions;
+    const liste_decisions = Object.keys(source).map((id) => ({ serviceId: id, valeur: source[id] }));
     if (liste_decisions.length === 0) {
       setMessage("Aucune décision à enregistrer.");
       return;
@@ -214,8 +228,8 @@ export default function ValidationOffre({ onRetour }) {
             valeur officielle, la seule comptée dans les indicateurs.
           </p>
 
-          <button type="button" onClick={validerToutesEnAttente} disabled={aTraiter.length === 0 || enCours}>
-            Confirmer toutes les réponses en attente ({aTraiter.length})
+          <button type="button" onClick={validerEtEnregistrerTout} disabled={aTraiter.length === 0 || enCours}>
+            {"Valider toutes les r\u00e9ponses en attente (" + aTraiter.length + ")"}
           </button>
 
           {groupes.map((g) => (
@@ -258,7 +272,7 @@ export default function ValidationOffre({ onRetour }) {
           ))}
 
           <div style={{ marginTop: "24px" }}>
-            <button type="button" onClick={enregistrer} disabled={enCours || nbDecisions === 0}>
+            <button type="button" onClick={() => enregistrer()} disabled={enCours || nbDecisions === 0}>
               {enCours ? "Enregistrement…" : "Enregistrer mes décisions (" + nbDecisions + ")"}
             </button>
           </div>
