@@ -680,6 +680,53 @@ export default function FicheSituation({ session }) {
             )}
           </section>
 
+          {(() => {
+            const avecWilaya = (fiche.produits || []).filter((p) => Array.isArray(p.parWilaya) && p.parWilaya.length > 0);
+            const colonnes = [];
+            for (const p of avecWilaya) {
+              for (const w of p.parWilaya) {
+                if (!colonnes.includes(w.wilaya)) colonnes.push(w.wilaya);
+              }
+            }
+            if (avecWilaya.length === 0 || colonnes.length < 2) return null;
+            colonnes.sort((a, b) => (a === "CAMEC" ? -1 : b === "CAMEC" ? 1 : a.localeCompare(b, "fr")));
+            return (
+              <section className="fiche-section">
+                <h2>{"6 bis. Stock par produit et par wilaya"}</h2>
+                <div className="fiche-table-wrap">
+                  <table className="fiche-table">
+                    <thead>
+                      <tr>
+                        <th>Produit</th>
+                        {colonnes.map((c) => (
+                          <th key={c} className="fiche-num">{c}</th>
+                        ))}
+                        <th className="fiche-num">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {avecWilaya.map((p) => {
+                        const parNom = {};
+                        for (const w of p.parWilaya) parNom[w.wilaya] = w.quantite;
+                        return (
+                          <tr key={p.produitId}>
+                            <td>{p.produit}</td>
+                            {colonnes.map((c) => (
+                              <td key={c} className="fiche-num">{parNom[c] === undefined ? "\u2014" : nombre(parNom[c])}</td>
+                            ))}
+                            <td className="fiche-num"><strong>{nombre(p.stock)}</strong></td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <p style={{ opacity: 0.7, fontSize: 12 }}>
+                  {"La CAMEC est compt\u00e9e \u00e0 part ; les formations sanitaires sont rattach\u00e9es \u00e0 la wilaya de leur moughataa."}
+                </p>
+              </section>
+            );
+          })()}
           {fiche.etablissementsARisque.length > 0 && (
             <section className="fiche-section">
               <h2>7. Structures à risque</h2>
