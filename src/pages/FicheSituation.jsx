@@ -133,8 +133,11 @@ function BarresVerticales({ points, cle, couleur, pas }) {
 }
 
 function BarresMoisStock({ produits }) {
-  const lignes = produits.slice(0, 12);
-  if (lignes.length === 0) return <p className="fiche-vide">Aucun produit suivi.</p>;
+  const tous = produits.slice(0, 12);
+  // Les produits sans consommation sont regroupes sur une seule ligne (gain de place).
+  const lignes = tous.filter((p) => p.statut === "RUPTURE" || p.moisStock !== null);
+  const sansConso = tous.filter((p) => p.statut !== "RUPTURE" && p.moisStock === null);
+  if (tous.length === 0) return <p className="fiche-vide">Aucun produit suivi.</p>;
   const MAX_MOIS = 6;
   return (
     <div className="fiche-barres-h">
@@ -156,6 +159,11 @@ function BarresMoisStock({ produits }) {
           </div>
         );
       })}
+      {sansConso.length > 0 && (
+        <p className="fiche-legende">
+          <strong>Sans consommation enregistrée ({sansConso.length}) :</strong> {sansConso.map((p) => p.produit).join(" · ")}
+        </p>
+      )}
       <p className="fiche-legende">Repères verticaux : 1 mois et 3 mois de stock. Au-delà de 6 mois, la barre est plafonnée.</p>
     </div>
   );
