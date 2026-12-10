@@ -29,8 +29,8 @@ export default function ChangerMotDePasse({ onRetour, obligatoire = false, onTer
       setErreur("Remplis les trois champs.");
       return;
     }
-    if (nouveau.length < 8) {
-      setErreur("Le nouveau mot de passe doit contenir au moins 8 caractères.");
+    if (nouveau.length < 10) {
+      setErreur("Le nouveau mot de passe doit contenir au moins 10 caractères.");
       return;
     }
     if (nouveau !== confirmation) {
@@ -103,7 +103,7 @@ export default function ChangerMotDePasse({ onRetour, obligatoire = false, onTer
             />
           </div>
           <div className="admin-champ">
-            <label>Nouveau mot de passe (8 caractères minimum)</label>
+            <label>Nouveau mot de passe (10 caractères minimum)</label>
             <input
               type={typeChamp}
               autoComplete="new-password"
