@@ -368,7 +368,7 @@ const libelleRole = programmeCoord ? t("Coordinateur") + " " + programmeCoord : 
         { roles: ["GESTIONNAIRE_CAMEC", ...(utilisateur.etablissement === "CAMEC central" ? ["AUDITEUR"] : [])], icone: "liste", libelle: "Réquisitions à livrer", onClick: onValidationRequisitions },
         { roles: ["GESTIONNAIRE_CAMEC", "GAS_PROGRAMME_NATIONAL", "AUDITEUR"], icone: "camion", libelle: "Expéditions par axe", onClick: onExpeditionsAxes },
         { roles: ["GESTIONNAIRE_DRS", "DIRECTEUR_DRS"], icone: "camion", libelle: "Mon axe de livraison", onClick: onMonAxe },
-        { roles: ["GAS_MOUGHATAA", "MEDECIN_CHEF_MOUGHATAA", "ADMIN"], icone: "liste", libelle: "Annulations \u00e0 valider", onClick: onAnnulationsAValider },
+        { roles: ["GAS_MOUGHATAA", "MEDECIN_CHEF_MOUGHATAA", "ADMIN", "MEDECIN_CHEF_CENTRE", "RESPONSABLE_FORMATION_SANITAIRE"], icone: "liste", libelle: "Annulations \u00e0 valider", onClick: onAnnulationsAValider },
         { roles: ["GAS_MOUGHATAA", "GESTIONNAIRE_DRS"], icone: "chariot", libelle: "Commander un réapprovisionnement", onClick: onReapprovisionnement },
         { roles: peutSuivreRequisitions ? [utilisateur.role] : [], icone: "document", libelle: "Suivi de mes réquisitions", onClick: onSuiviRequisitions },
         { roles: TOUS_LES_ROLES, icone: "loupe", libelle: "Rechercher un dossier", onClick: onRechercheDossier },
