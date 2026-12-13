@@ -364,7 +364,7 @@ const libelleRole = programmeCoord ? t("Coordinateur") + " " + programmeCoord : 
       titre: "Réquisitions",
       actions: [
         { roles: ["FORMATION_SANITAIRE"], icone: "plus", libelle: "Nouvelle réquisition", onClick: onNouvelleRequisition },
-        { roles: ["GAS_MOUGHATAA", "GESTIONNAIRE_DRS", "GAS_PROGRAMME_NATIONAL"], icone: "liste", libelle: "Réquisitions à valider", onClick: onValidationRequisitions },
+        { roles: ["GAS_MOUGHATAA", "GESTIONNAIRE_DRS", "GAS_PROGRAMME_NATIONAL", "RESPONSABLE_FORMATION_SANITAIRE", "MEDECIN_CHEF_CENTRE"], icone: "liste", libelle: "Réquisitions à valider", onClick: onValidationRequisitions },
         { roles: ["GESTIONNAIRE_CAMEC", ...(utilisateur.etablissement === "CAMEC central" ? ["AUDITEUR"] : [])], icone: "liste", libelle: "Réquisitions à livrer", onClick: onValidationRequisitions },
         { roles: ["GESTIONNAIRE_CAMEC", "GAS_PROGRAMME_NATIONAL", "AUDITEUR"], icone: "camion", libelle: "Expéditions par axe", onClick: onExpeditionsAxes },
         { roles: ["GESTIONNAIRE_DRS", "DIRECTEUR_DRS"], icone: "camion", libelle: "Mon axe de livraison", onClick: onMonAxe },
