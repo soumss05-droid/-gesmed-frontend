@@ -1,0 +1,31 @@
+.corr-recherche {
+  margin: 12px 0;
+}
+
+.corr-recherche input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #c9d3df;
+  border-radius: 8px;
+  font-size: 15px;
+  box-sizing: border-box;
+}
+
+.corr-formulaire {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e3e8ef;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.corr-formulaire input,
+.corr-formulaire textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #c9d3df;
+  border-radius: 8px;
+  font-size: 15px;
+  box-sizing: border-box;
+}

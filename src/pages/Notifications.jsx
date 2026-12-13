@@ -17,6 +17,7 @@ const LIBELLES_TYPE = {
   SCINDEE: "Scindée",
   REJETEE_POUR_CORRECTION: "Rejetée — à corriger",
   RUPTURE_STOCK: "Rupture de stock",
+  CORRECTION_LOT: "Correction de lot",
   RELANCE: "Relance",
   DESTRUCTION_AUTORISEE: "Destruction autorisée",
   DESTRUCTION_REJETEE: "Destruction rejetée",

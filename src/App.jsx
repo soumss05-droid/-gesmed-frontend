@@ -4,6 +4,7 @@ import Dashboard from "./pages/Dashboard";
 import NouvelleRequisition from "./pages/NouvelleRequisition";
 import ValidationRequisitions from "./pages/ValidationRequisitions";
 import AnnulationsAValider from "./pages/AnnulationsAValider";
+import CorrectionLots from "./pages/CorrectionLots";
 import StockReseau from "./pages/StockReseau";
 import EnregistrerDispensation from "./pages/EnregistrerDispensation";
 import SuiviDispensations from "./pages/SuiviDispensations";
@@ -66,6 +67,7 @@ function App() {
     if (vue === "nouvelle-requisition") return <NouvelleRequisition onRetour={retour} />;
     if (vue === "validation-requisitions") return <ValidationRequisitions session={session} onRetour={retour} />;
     if (vue === "annulations-a-valider") return <AnnulationsAValider session={session} onRetour={retour} />;
+  if (vue === "correction-lots") return <CorrectionLots session={session} onRetour={retour} />;
     if (vue === "stock-reseau") return <StockReseau onRetour={retour} />;
     if (vue === "dispensation") return <EnregistrerDispensation session={session} onRetour={retour} />;
     if (vue === "reception") return <ConfirmerReception onRetour={retour} />;
@@ -98,7 +100,7 @@ function App() {
         onLogout={handleLogout}
         onNouvelleRequisition={() => ouvrir("nouvelle-requisition")}
         onValidationRequisitions={() => ouvrir("validation-requisitions")}
-        onAnnulationsAValider={() => ouvrir("annulations-a-valider")}
+        onAnnulationsAValider={() => ouvrir("annulations-a-valider")} onCorrectionLots={() => ouvrir("correction-lots")}
         onStockReseau={() => ouvrir("stock-reseau")}
         onDispensation={() => ouvrir("dispensation")}
         onReception={() => ouvrir("reception")}
