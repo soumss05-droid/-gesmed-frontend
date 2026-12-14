@@ -353,13 +353,14 @@ const libelleRole = programmeCoord ? t("Coordinateur") + " " + programmeCoord : 
     FORMATION_SANITAIRE: [onInventairePhysique, onInventairePhysique, onInventairePhysique],
     AUDITEUR: [onRapports, onEcarts],
   };
-  const ciblesRole = ciblesCartes[utilisateur.role] || [];
+  const estDrsNouakchott = utilisateur.role === "GESTIONNAIRE_DRS" && /nouakchott/i.test(String(utilisateur.etablissement || ""));
+  const ciblesRole = estDrsNouakchott ? [onStockReseau, null, onStockReseau] : (ciblesCartes[utilisateur.role] || []);
 
   // -------------------------------------------------------------------------
   // Actions regroupées par catégorie — chaque bouton ne s'affiche que si son
   // rôle y a accès, exactement comme avant, mais organisées visuellement.
   // -------------------------------------------------------------------------
-  const categories = [
+  const categoriesBrutes = [
     {
       titre: "Réquisitions",
       actions: [
@@ -413,6 +414,15 @@ const libelleRole = programmeCoord ? t("Coordinateur") + " " + programmeCoord : 
       ],
     },
   ];
+
+  // Depots DRS de Nouakchott : pas de stock, visibilite de la zone seulement.
+  const actionsMasqueesDrsNkt = new Set([
+    onValidationRequisitions, onMonAxe, onReapprovisionnement, onCorrectionLots,
+    onRentreeCamec, onInventairePhysique, onDestructions, onReception, onSuiviRequisitions,
+  ]);
+  const categories = estDrsNouakchott
+    ? categoriesBrutes.map((c) => ({ ...c, actions: c.actions.filter((a) => !actionsMasqueesDrsNkt.has(a.onClick)) }))
+    : categoriesBrutes;
 
   return (
     <div className="dashboard" dir={dir}>
