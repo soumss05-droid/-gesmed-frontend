@@ -425,7 +425,7 @@ function Carte({ points, cleAjuste, selWilaya, selMoughataa, groupeZones, apiRef
             style: { color: "#14532d", weight: 3, fillColor: "#7fc79a", fillOpacity: 0.4 },
           }).addTo(carte);
           try {
-            carte.fitBounds(zoneVerte.getBounds(), { padding: [20, 20], maxZoom: 10, animate: false });
+            carte.fitBounds(zoneVerte.getBounds(), { padding: [20, 20], maxZoom: cleGroupe ? 13 : 10, animate: false });
           } catch (e) {
             /* cadrage pays entier conserve */
           }
@@ -649,7 +649,7 @@ function Carte({ points, cleAjuste, selWilaya, selMoughataa, groupeZones, apiRef
     if (selCleRef.current !== cle && bornes.isValid()) {
       selCleRef.current = cle;
       carte.invalidateSize();
-      carte.fitBounds(bornes, { padding: [20, 20], maxZoom: 10 });
+      carte.fitBounds(bornes, { padding: [20, 20], maxZoom: cleGroupe ? 13 : 10 });
     }
   }, [pret, geoPret, selWilaya, selMoughataa, cleGroupe]);
 
@@ -943,6 +943,12 @@ export function Contenu({ donnees, couv, service, services, detail, onService, c
                 <option key={x.id} value={x.id}>{x.programme.nom} &#x2014; {x.nom}</option>
               ))}
             </select>
+          </label>
+        )}
+        {donnees.wilayas.length === 1 && (
+          <label>
+            Wilaya :{" "}
+            <strong style={{ color: VERT }}>{donnees.wilayas[0].nom}</strong>
           </label>
         )}
         {donnees.wilayas.length > 1 && (
