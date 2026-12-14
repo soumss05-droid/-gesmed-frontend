@@ -307,7 +307,23 @@ function trouverNomZone(features, nom) {
   return !egalite && dMin <= seuil ? meilleur : "";
 }
 
-function Carte({ points, cleAjuste, selWilaya, selMoughataa, apiRef }) {
+// Nouakchott : un DRS regroupe 3 moughataas (noms tels qu'ils sont ecrits dans le fichier de contours).
+const GROUPES_NKT = {
+  nord: ["darnaim", "teyarett", "toujounine"],
+  ouest: ["ksar", "sebkha", "tevraghzein"],
+  sud: ["arafat", "elmina", "riyadh"],
+};
+function groupeZonesNouakchott(nom) {
+  const n = normaliserNom(nom);
+  if (!n.includes("nouakchott")) return [];
+  for (const k of ["nord", "ouest", "sud"]) {
+    if (n.includes(k)) return GROUPES_NKT[k];
+  }
+  return [];
+}
+function Carte({ points, cleAjuste, selWilaya, selMoughataa, groupeZones, apiRef }) {
+  const zonesGroupe = Array.isArray(groupeZones) ? groupeZones : [];
+  const cleGroupe = zonesGroupe.join(",");
   const conteneur = useRef(null);
   const carteRef = useRef(null);
   const coucheRef = useRef(null);
@@ -386,12 +402,16 @@ function Carte({ points, cleAjuste, selWilaya, selMoughataa, apiRef }) {
     if (geoRef.current) {
       ajouterZones(L, carte, geoRef.current.m, "moughataa");
       ajouterZones(L, carte, geoRef.current.w, "wilaya");
-      if (selWilaya || selMoughataa) {
-        const parMoughataa = Boolean(selMoughataa);
+      if (selWilaya || selMoughataa || cleGroupe) {
+        const parGroupe = !selMoughataa && Boolean(cleGroupe);
+        const parMoughataa = Boolean(selMoughataa) || parGroupe;
         const geo = parMoughataa ? geoRef.current.m : geoRef.current.w;
-        const choisi = geo && Array.isArray(geo.features) ? trouverNomZone(geo.features, parMoughataa ? selMoughataa : selWilaya) : "";
+        const choisi = geo && Array.isArray(geo.features) ? (parGroupe ? cleGroupe : trouverNomZone(geo.features, parMoughataa ? selMoughataa : selWilaya)) : "";
         if (choisi) {
-          const estCible = (f) => normaliserNom(f.properties ? f.properties.nom : "") === choisi;
+          const estCible = (f) => {
+          const nf = normaliserNom(f.properties ? f.properties.nom : "");
+          return parGroupe ? zonesGroupe.includes(nf) : nf === choisi;
+        };
           L.geoJSON(geo, {
             pane: "selection",
             interactive: false,
@@ -592,19 +612,23 @@ function Carte({ points, cleAjuste, selWilaya, selMoughataa, apiRef }) {
       carte.removeLayer(selRef.current);
       selRef.current = null;
     }
-    if (!selWilaya && !selMoughataa) {
+    if (!selWilaya && !selMoughataa && !cleGroupe) {
       selCleRef.current = "";
       return;
     }
-    const parMoughataa = Boolean(selMoughataa);
+    const parGroupe = !selMoughataa && Boolean(cleGroupe);
+        const parMoughataa = Boolean(selMoughataa) || parGroupe;
     const geo = parMoughataa ? geoRef.current.m : geoRef.current.w;
     if (!geo || !Array.isArray(geo.features)) return;
-    const choisi = trouverNomZone(geo.features, parMoughataa ? selMoughataa : selWilaya);
+    const choisi = parGroupe ? cleGroupe : trouverNomZone(geo.features, parMoughataa ? selMoughataa : selWilaya);
     if (!choisi) {
       console.warn("Carte : aucune zone du fichier de contours ne correspond a " + (parMoughataa ? selMoughataa : selWilaya));
       return;
     }
-    const estCible = (f) => normaliserNom(f.properties ? f.properties.nom : "") === choisi;
+    const estCible = (f) => {
+          const nf = normaliserNom(f.properties ? f.properties.nom : "");
+          return parGroupe ? zonesGroupe.includes(nf) : nf === choisi;
+        };
     const groupe = L.layerGroup();
     L.geoJSON(geo, {
       pane: "selection",
@@ -620,14 +644,14 @@ function Carte({ points, cleAjuste, selWilaya, selMoughataa, apiRef }) {
     }).addTo(groupe);
     groupe.addTo(carte);
     selRef.current = groupe;
-    const cle = (selWilaya || "") + "|" + (selMoughataa || "");
+    const cle = (selWilaya || "") + "|" + (selMoughataa || "") + "|" + cleGroupe;
     const bornes = zone.getBounds();
     if (selCleRef.current !== cle && bornes.isValid()) {
       selCleRef.current = cle;
       carte.invalidateSize();
       carte.fitBounds(bornes, { padding: [20, 20], maxZoom: 10 });
     }
-  }, [pret, geoPret, selWilaya, selMoughataa]);
+  }, [pret, geoPret, selWilaya, selMoughataa, cleGroupe]);
 
   // Ctrl+P direct : la carte est preparee au mieux ; elle revient a sa vue apres l'impression.
   useEffect(() => {
@@ -972,6 +996,7 @@ export function Contenu({ donnees, couv, service, services, detail, onService, c
             cleAjuste={service.id + "|" + filtreWilaya + "|" + filtreMoughataa + "|" + filtreType}
             selWilaya={filtreWilaya}
             selMoughataa={filtreMoughataa}
+              groupeZones={groupeZonesNouakchott(filtreWilaya || donnees.libellePortee || "")}
             apiRef={carteApi}
           />
 
