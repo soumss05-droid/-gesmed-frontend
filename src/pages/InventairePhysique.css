@@ -454,7 +454,8 @@
    son apparence simple habituelle. */
 .inventaire-rapport-table-scroll {
   border-radius: 12px;
-  overflow: hidden;
+  overflow-x: auto;
+  max-width: 100%;
   border: 1px solid #ebe9dd;
   box-shadow: 0 1px 4px rgba(28, 43, 40, 0.06);
 }
