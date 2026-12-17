@@ -73,7 +73,7 @@ function ChampRecherche({ libelle, options, onChoix, placeholder, idListe, tr })
 export default function SuiviDispensations({ onRetour }) {
   const { t: tr, dir } = useLangue();
 
-  // Dates et zone : appliquees avec le bouton "Generer le rapport".
+  // Dates : appliquees avec le bouton "Generer le rapport". La zone (region, moughataa, formation) recharge seule.
   const [dateDebut, setDateDebut] = useState("");
   const [dateFin, setDateFin] = useState("");
   const [drsId, setDrsId] = useState("");
@@ -155,7 +155,7 @@ export default function SuiviDispensations({ onRetour }) {
   useEffect(() => {
     charger(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtreType, filtreCode, filtreProgramme, produitApplique, rechercheApplique]);
+  }, [filtreType, filtreCode, filtreProgramme, produitApplique, rechercheApplique, drsId, moughataaId, etablissementId]);
 
   const lignes = rapport ? rapport.lignes : [];
   const pagination = rapport && rapport.pagination ? rapport.pagination : { page: 1, pages: 1, total: 0 };
