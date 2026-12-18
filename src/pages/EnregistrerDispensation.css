@@ -375,3 +375,21 @@
   font-size: 0.88rem;
   color: #000000;
 }
+
+/* Tableau du rapport (Suivi des dispensations) : compact pour tenir dans la carte sans defilement. */
+.inventaire-rapport-table-scroll .inventaire-table-rapport th {
+  padding: 10px 8px;
+  white-space: normal;
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+
+.inventaire-rapport-table-scroll .inventaire-table-rapport td {
+  padding: 8px 8px;
+  font-size: 0.84rem;
+}
+
+.inventaire-rapport-table-scroll .inventaire-table-rapport td:nth-child(4),
+.inventaire-rapport-table-scroll .inventaire-table-rapport td:nth-child(8) {
+  overflow-wrap: anywhere;
+}
