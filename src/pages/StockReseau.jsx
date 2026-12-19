@@ -76,7 +76,7 @@ function genererContenuStockReseau({ donneesFiltrees, resume, filtres }) {
     ${
       etab.stocks.length > 0
         ? `<table>
-            <thead><tr><th>Produit</th><th>N° de lot</th><th>Péremption</th><th>Stock théorique</th><th>Statut</th></tr></thead>
+            <thead><tr><th>Produit</th><th>N° de lot</th><th>Péremption</th><th>Stock utilisable</th><th>Statut</th></tr></thead>
             <tbody>${etab.stocks.map(ligneStock).join("")}</tbody>
           </table>`
         : `<p class="reseau-impression-vide">Aucun produit suivi à ce niveau.</p>`
@@ -201,7 +201,7 @@ function exporterStockReseauExcel({ donneesFiltrees }) {
         Produit: s.produit,
         "N° de lot": s.numeroLot || "—",
         Péremption: s.datePeremption ? new Date(s.datePeremption).toLocaleDateString("fr-FR") : "—",
-        "Stock théorique": s.quantiteTotale,
+        "Stock utilisable": s.quantiteTotale,
         Statut: LIBELLE_STATUT[s.statut] || s.statut || "—",
       });
     }
@@ -655,7 +655,7 @@ export default function StockReseau({ onRetour }) {
                               <th>Produit</th>
                               <th title="Prochain lot à sortir (FEFO) : celui qui périme le plus tôt">N° de lot</th>
                               <th title="Date de péremption du prochain lot à sortir (FEFO)">Péremption</th>
-                              <th>Stock théorique</th>
+                              <th>Stock utilisable</th>
                               <th>Statut</th>
                             </tr>
                           </thead>
