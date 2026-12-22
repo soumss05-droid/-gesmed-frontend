@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
+import { genererRapportPdf } from "../components/rapportStock";
 import * as XLSX from "xlsx";
 import "./StockReseau.css";
 
@@ -167,26 +168,84 @@ function exporterStockReseauWord({ donneesFiltrees, resume, filtres }) {
 }
 
 async function exporterStockReseauPdf({ donneesFiltrees, resume, filtres }) {
-  const { corps, style } = genererContenuStockReseau({ donneesFiltrees, resume, filtres });
+  const libelleStatut = (s) => {
+    const base = LIBELLE_STATUT[s.statut] || s.statut || "-";
+    const raison = raisonStatut(s);
+    return raison ? base + " (" + raison + ")" : base;
+  };
+  const dateFr = (v) => {
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? "-" : d.toLocaleDateString("fr-FR");
+  };
+  const colonnesStock = [
+    { libelle: "Produit", cle: "produit", poids: 4.2 },
+    { libelle: "N\u00b0 de lot", cle: "numeroLot", poids: 2.2 },
+    { libelle: "P\u00e9remption", cle: "peremption", poids: 2 },
+    { libelle: "Stock utilisable", cle: "quantite", poids: 1.8, align: "right" },
+    { libelle: "Statut", cle: "statut", poids: 4.4 },
+  ];
+  const colonnesPerimes = [
+    { libelle: "Produit", cle: "produit", poids: 4.6 },
+    { libelle: "N\u00b0 de lot", cle: "numeroLot", poids: 2.4 },
+    { libelle: "P\u00e9rim\u00e9 le", cle: "peremption", poids: 2.2 },
+    { libelle: "Quantit\u00e9 p\u00e9rim\u00e9e", cle: "quantite", poids: 2, align: "right" },
+  ];
 
-  const conteneur = document.createElement("div");
-  conteneur.style.position = "fixed";
-  conteneur.style.top = "-99999px";
-  conteneur.style.left = "0";
-  conteneur.style.width = "800px";
-  conteneur.innerHTML = `<style>${style}</style>${corps}`;
-  document.body.appendChild(conteneur);
+  const sections = [];
+  for (const etab of donneesFiltrees) {
+    if (etab.stocks && etab.stocks.length > 0) {
+      sections.push({
+        titre: etab.etablissementNom,
+        colonnes: colonnesStock,
+        lignes: etab.stocks.map((s) => ({
+          produit: s.produit,
+          numeroLot: s.numeroLot || "-",
+          peremption: s.datePeremption ? dateFr(s.datePeremption) : "-",
+          quantite: Number(s.quantiteTotale) || 0,
+          statut: libelleStatut(s),
+        })),
+      });
+    }
+    if (etab.lotsPerimes && etab.lotsPerimes.length > 0) {
+      sections.push({
+        titre: "Lots p\u00e9rim\u00e9s - " + etab.etablissementNom,
+        colonnes: colonnesPerimes,
+        lignes: etab.lotsPerimes.map((l) => ({
+          produit: l.produit,
+          numeroLot: l.numeroLot || "-",
+          peremption: dateFr(l.datePeremption),
+          quantite: Number(l.quantite) || 0,
+        })),
+      });
+    }
+  }
+
+  const filtresActifs = [
+    filtres.niveau && "Niveau : " + (LIBELLE_NIVEAU[filtres.niveau] || filtres.niveau),
+    filtres.recherche && "Recherche : " + filtres.recherche,
+    filtres.seulementRuptures && "Alertes seulement (rupture / sous seuil)",
+  ]
+    .filter(Boolean)
+    .join(" - ");
+
+  const indicateurs = [
+    { libelle: "\u00c9tablissements", valeur: String(resume.totalEtablissements) },
+    { libelle: "En rupture", valeur: String(resume.totalRuptures), ton: resume.totalRuptures > 0 ? "danger" : undefined },
+    { libelle: "Sous le seuil", valeur: String(resume.totalSousSeuil), ton: resume.totalSousSeuil > 0 ? "alerte" : undefined },
+    { libelle: "Lots p\u00e9rim\u00e9s", valeur: String(resume.totalPerimes), ton: resume.totalPerimes > 0 ? "danger" : undefined },
+  ];
 
   try {
-    const canvas = await html2canvas(conteneur, { scale: 2 });
-    const image = canvas.toDataURL("image/png");
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const largeurPage = pdf.internal.pageSize.getWidth();
-    const hauteurImage = (canvas.height * largeurPage) / canvas.width;
-    pdf.addImage(image, "PNG", 0, 0, largeurPage, hauteurImage);
-    pdf.save("stock-reseau.pdf");
-  } finally {
-    document.body.removeChild(conteneur);
+    await genererRapportPdf({
+      titre: "Stock du r\u00e9seau",
+      perimetre: filtresActifs || "Ensemble du r\u00e9seau",
+      dateEdition: new Date().toLocaleDateString("fr-FR"),
+      indicateurs,
+      sections,
+      nomFichier: "stock-reseau-" + new Date().toISOString().slice(0, 10),
+    });
+  } catch (e) {
+    window.alert("Impossible de g\u00e9n\u00e9rer le PDF : " + (e && e.message ? e.message : e));
   }
 }
 
