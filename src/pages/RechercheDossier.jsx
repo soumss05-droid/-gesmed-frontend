@@ -109,7 +109,7 @@ export default function RechercheDossier({ onRetour }) {
               <ul className="recherche-lignes">
                 {r.lignes.map((l) => (
                   <li key={l.id}>
-                    {l.produit.nom} — demandé {l.quantiteDemandee}, validé {l.quantiteValidee}
+                    {l.produit && typeof l.produit === "object" ? l.produit.nom : l.produit} — demandé {l.quantiteDemandee}, validé {l.quantiteValidee}
                   </li>
                 ))}
               </ul>
@@ -130,7 +130,7 @@ export default function RechercheDossier({ onRetour }) {
                       <ul className="recherche-lignes">
                         {bl.lignes.map((lb) => (
                           <li key={lb.id}>
-                            {lb.produit.nom} — envoyé {lb.quantiteEnvoyee}
+                            {lb.produit && typeof lb.produit === "object" ? lb.produit.nom : lb.produit} — envoyé {lb.quantiteEnvoyee}
                             {lb.quantiteRecue !== null ? `, reçu ${lb.quantiteRecue}` : ""}
                             {lb.ecart ? ` (écart : ${lb.ecart})` : ""}
                           </li>
